@@ -1,14 +1,27 @@
 # Keyboard Behavior Specification
 
-Status: foundation specification, 2026-07-11
+Status: foundation specification, 2026-07-11; updated for the rewritten typing core and key surface, 2026-12-28
 
 This document defines semantic behavior independently from labels and composable layout. Numeric gesture values remain product estimates until measured on the reference device.
 
 ## Editor session
 
-Each `onStartInput` creates a new monotonically identified session containing editor class/variation, action, multiline permission, sensitivity, caps mode, selection, package name, supported content MIME types, language, active surface, and candidate source. A service-owned runtime coordinator retains immutable Shift/key-surface state across input-view recreation and resets it at the editor-session boundary. Callbacks and asynchronous results carrying an older session identity are ignored.
+Each `onStartInput` creates a new monotonically identified session containing editor class/variation, action, multiline permission, sensitivity, initial caps mode, package name and profile, supported content MIME types, language, active surface, and candidate source. Selection, current caps mode, and composition are not part of the session: they change with every key, and publishing them would redraw the keyboard each time. The text tracker owns them. A service-owned runtime coordinator retains immutable Shift/key-surface state across input-view recreation and resets it at the editor-session boundary. Callbacks and asynchronous results carrying an older session identity are ignored.
 
 `onFinishInput`, service destruction, or a new editor session must finish or cancel composition, stop repeats and gestures, clear inline/completion views, and discard bounded surrounding context.
+
+## Text tracking and Telex
+
+The keyboard keeps its own copy of the text around the cursor and updates it with every edit it makes. It reads from the editor only when a session starts or when the editor reports a selection that none of the keyboard's own edits explains. Reports that arrive late, for an edit the keyboard already moved past, are ignored. Typing therefore stays correct in editors that answer slowly.
+
+Telex works on the whole word before the cursor, not on the last key only:
+
+- Tone and mark keys may come anywhere after the vowel (`tieengs`, `tiengse`), and moving the cursor back to the end of a word continues that word.
+- Typing a tone or mark key twice undoes it and leaves the letter.
+- A word that cannot be Vietnamese is left as typed. A known loanword that Telex turned into something that is not a Vietnamese word is restored when the word ends (`data`); if the Vietnamese spelling is a word, it stays.
+- Tone placement follows the setting: `hòa`, `khỏe`, `thúy` by default, `hoà`, `khoẻ`, `thuý` when modern placement is on.
+
+Telex and automatic capitals stay on in private profiles and in editors that disable writing tools, because neither stores nor offers anything. Password and one-time-code fields turn both off.
 
 ## Shift state machine
 
@@ -37,7 +50,7 @@ All multi-step replacements use a balanced batch edit. Input-connection calls st
 
 | Editor signal | Key field | Candidate/seller policy | Enter/action behavior |
 |---|---|---|---|
-| Text, normal | Alphabet | Allowed unless private profile | Declared action; newline only if multiline/no-enter-action |
+| Text, normal | Alphabet | Allowed unless private profile | Declared action; newline if multiline without a declared action, or if the editor sets no-enter-action |
 | Email | Email layout with `@` and period | No destructive correction | Declared action |
 | URI | URI layout with slash and period | No destructive correction | Go or declared action |
 | Password/visible password | Conservative alphabet or number password | No learning, context, clipboard, voice, translation, seller tools, rich content | Declared action only |
@@ -53,13 +66,21 @@ Actions `GO`, `SEARCH`, `SEND`, `NEXT`, `PREVIOUS`, and `DONE` call the matching
 
 Deletion order is: active selection, composing token/cluster, preceding grapheme cluster, preceding Unicode code point as documented fallback. Never split a surrogate pair. ZWJ sequences, variation selectors, regional-indicator flags, skin tones, and combining marks are corpus cases.
 
-Backspace repeat starts after the platform long-press timeout [estimate pending same-device comparison], repeats at a bounded interval, and stops on up, cancel, session change, pointer-policy exit, input-view finish, or service destruction. Haptic/sound feedback is emitted once per accepted deletion, never for a canceled gesture.
+Backspace repeat starts after 400 ms and deletes a character every 50 ms; after 18 characters it deletes a word every 140 ms [estimates pending same-device comparison]. It stops on up, cancel, session change, pointer-policy exit, input-view finish, or service destruction. Haptic/sound feedback is emitted once per accepted deletion, never for a canceled gesture.
 
 Backspace swipe-left previews a progressively larger selection and commits only on release. Space drag moves the cursor without inserting a space after touch slop is crossed. Velocity never bypasses the distance threshold. Pointer exit or multi-pointer input cancels the gesture; if cursor preview already moved, cancellation restores the original cursor before ending. Thresholds must be density-aware and covered by deterministic gesture tests before device tuning.
+
+Typing keys accept overlapping fingers: when a second finger goes down before the first is up, the first key is committed at once, so letters keep the order in which they were touched. Holding a letter for 280 ms opens its alternatives; sliding selects one and lifting inserts it. Holding Space for the platform long-press timeout switches the language when the finger lifts. Shift acts as soon as it is touched, so it applies to the very next key.
+
+When the setting is on, a second Space after a word turns the first into a full stop, and an immediate Backspace takes that back.
 
 ## Candidate and correction behavior
 
 Context-strip priority is sensitive suppression, inline autofill, editor completion, explicit seller workflow, text candidates, clipboard suggestion, then explicit-source seller-topic suggestion. Provider changes never alter keyboard height.
+
+Suggestions match by letters first and by marks second: `k` can offer `không`, and a word typed with a mark is never answered with a word that contradicts it. Missing letters lower the score. A suggestion replaces typed text only when the user taps it.
+
+Text that was just copied is offered as a chip. In a chat, opening replies from that chip ranks them by the topic of the copied customer message, not by what the seller is typing.
 
 Protected tokens (email, URL, phone, money, SKU, order/tracking/discount IDs, product slugs, hashtags, mentions) are never destructively corrected. Immediate Backspace after autocorrection atomically restores the exact typed token. A cursor move, unrelated edit, session change, or accepted subsequent token closes that undo window.
 
@@ -90,8 +111,16 @@ changes clear stale previews, and no translation action invokes the target app's
 
 ## Stable surfaces
 
-The context strip has a fixed 52 dp height and keeps its interactive contents at least 48 dp tall. The key field switches among alphabet, symbols, numeric, phone, emoji, clipboard, and seller layouts within the configured IME height. Utility/one-handed affordances may narrow the field only while primary targets remain at least 48 dp where available. Compact exceptions require measured device evidence and product approval.
+The strip above the keys is always 48 dp tall. It shows one source at a time, and a button at its start opens the tools. The key field switches among alphabet, symbols, numeric, phone, emoji, clipboard, and seller layouts within the configured IME height. Utility/one-handed affordances may narrow the field only while primary targets remain at least 48 dp where available. Compact exceptions require measured device evidence and product approval.
 
-The standard preset uses 48 dp rows in portrait and landscape; tall uses 56/52 dp. The explicit compact preset is the documented exception at 44 dp portrait and 40 dp landscape and remains release-conditional until same-device accessibility acceptance. Portrait honors the number-row preference; landscape removes the number row to protect editor visibility. Extract/fullscreen IME mode is always disabled so landscape remains an in-place editor experience.
+Row heights include the gap below the keys, which also accepts touches:
+
+| Preset | Portrait | Landscape | Number row |
+|---|---|---|---|
+| Low | 48 dp | 40 dp | 44 dp |
+| Normal | 54 dp | 44 dp | 48 dp |
+| High | 60 dp | 50 dp | 54 dp |
+
+Landscape heights below 48 dp remain release-conditional until same-device accessibility acceptance. The bottom row holds symbols, emoji, comma, Space, period, and Enter. The keyboard adds the height of the navigation bar below its last row. Portrait honors the number-row preference; landscape removes the number row to protect editor visibility. Extract/fullscreen IME mode is always disabled so landscape remains an in-place editor experience.
 
 Language switching supports both platform and in-keyboard paths: Android exposes Vietnamese (`vi-VN`) and English (`en-US`) keyboard subtypes, while long-press Space toggles VI/EN only when the active profile is bilingual. A profile fixed to Vietnamese or English suppresses the in-keyboard toggle.
