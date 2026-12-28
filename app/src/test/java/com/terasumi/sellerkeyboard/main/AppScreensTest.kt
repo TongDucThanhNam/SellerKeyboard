@@ -1,7 +1,9 @@
 package com.terasumi.sellerkeyboard.main
 
 import SnippetsDao
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -21,12 +24,14 @@ import com.terasumi.sellerkeyboard.MainScreen
 import com.terasumi.sellerkeyboard.R
 import com.terasumi.sellerkeyboard.database.DatabaseHelper
 import com.terasumi.sellerkeyboard.database.SellerReplyTemplateDao
+import com.terasumi.sellerkeyboard.database.SnippetImageStore
 import com.terasumi.sellerkeyboard.database.Snippets
 import com.terasumi.sellerkeyboard.profile.SharedPreferencesAppProfileStore
 import com.terasumi.sellerkeyboard.seller.SharedPreferencesProductReplyStore
 import com.terasumi.sellerkeyboard.settings.KeyboardLanguageMode
 import com.terasumi.sellerkeyboard.settings.KeyboardSettingsRepository
 import com.terasumi.sellerkeyboard.ui.theme.SellerKeyboardTheme
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -39,8 +44,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp")
 class AppScreensTest {
+    // Like the main dispatcher of a phone, this one resumes on the main thread after work elsewhere.
+    @OptIn(ExperimentalTestApi::class)
     @get:Rule
-    val rule = createAndroidComposeRule<ComponentActivity>()
+    val rule = createAndroidComposeRule<ComponentActivity>(effectContext = StandardTestDispatcher())
     private val context get() = rule.activity
 
     @Test
@@ -100,6 +107,28 @@ class AppScreensTest {
         swipeAway("Phí ship")
         rule.onNodeWithContentDescription(string(R.string.tool_settings)).performClick()
         rule.waitUntil(5_000) { storedSnippets().isEmpty() }
+    }
+
+    @Test
+    fun editedSnippet_keepsItsPictureFileUntilThePictureIsRemoved() {
+        val path = SnippetImageStore(context).save(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888))
+        addSnippet("Bảng size", listOf(path))
+        open()
+
+        openEditor("Bảng size")
+        waitForImages(1)
+        rule.onNodeWithText("Bảng size").performTextInput("Mới ")
+        rule.onNodeWithText(string(R.string.save)).performClick()
+        waitForHome()
+        assertEquals(listOf(path), fetchDataFromSQLite(context).single().imageUrls)
+
+        openEditor(fetchDataFromSQLite(context).single().title)
+        waitForImages(1)
+        rule.onNodeWithContentDescription(string(R.string.remove_image)).performScrollTo().performClick()
+        waitForImages(0)
+        rule.onNodeWithText(string(R.string.save)).performClick()
+        waitForHome()
+        assertEquals(emptyList<String>(), fetchDataFromSQLite(context).single().imageUrls)
     }
 
     @Test
@@ -229,8 +258,23 @@ class AppScreensTest {
         rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun addSnippet(title: String): Int = DatabaseHelper(context).use {
-        SnippetsDao(it).insertSnippet(Snippets(0, title, "Dạ phí ship 30k ạ", emptyList())).toInt()
+    /** The list may still be scrolled down, so this looks at the top bar. */
+    private fun waitForHome() = rule.waitUntil(5_000) {
+        rule.onAllNodes(hasContentDescription(string(R.string.tool_settings))).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun openEditor(title: String) {
+        rule.waitUntil(5_000) { runCatching { scrollTo(hasText(title)) }.isSuccess }
+        rule.onNodeWithText(title).performClick()
+        waitFor(string(R.string.edit_snippet))
+    }
+
+    private fun waitForImages(count: Int) = rule.waitUntil(5_000) {
+        rule.onAllNodes(hasContentDescription(string(R.string.remove_image))).fetchSemanticsNodes().size == count
+    }
+
+    private fun addSnippet(title: String, images: List<String> = emptyList()): Int = DatabaseHelper(context).use {
+        SnippetsDao(it).insertSnippet(Snippets(0, title, "Dạ phí ship 30k ạ", images)).toInt()
     }
 
     private fun storedSnippets(): List<Int> = fetchDataFromSQLite(context).map { it.id }

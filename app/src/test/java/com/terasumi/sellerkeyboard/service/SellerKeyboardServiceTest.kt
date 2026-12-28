@@ -10,6 +10,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import com.terasumi.sellerkeyboard.ime.ActiveImeSurface
+import com.terasumi.sellerkeyboard.profile.KeyboardProfile
+import com.terasumi.sellerkeyboard.profile.SharedPreferencesAppProfileStore
 import com.terasumi.sellerkeyboard.service.ImeHarness.Companion.hasDescriptionPrefix
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -33,6 +35,26 @@ class SellerKeyboardServiceTest {
         ime.tap("S")
         ime.type("hop nghir ddeens thuws hai")
         assertEquals("Xin chào, bạn. Shop nghỉ đến thứ hai", ime.text)
+    }
+
+    @Test
+    fun privateProfile_typesVietnameseWithoutSuggestions() {
+        fun suggestionsFor(isPrivate: Boolean): Int {
+            val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT, prepare = { service ->
+                SharedPreferencesAppProfileStore(service).run {
+                    saveProfile(KeyboardProfile.Global.copy(id = "chat", name = "Chat", isPrivate = isPrivate))
+                    bind("com.example.chat", "chat")
+                }
+            })
+            ime.type("tieengs vieetj khoong")
+            assertEquals("tiếng việt không", ime.text)
+            runCatching {
+                rule.waitUntil(2_000) { rule.onAllNodes(hasText("không")).fetchSemanticsNodes().isNotEmpty() }
+            }
+            return rule.onAllNodes(hasText("không")).fetchSemanticsNodes().size
+        }
+        assertEquals(1, suggestionsFor(isPrivate = false))
+        assertEquals(0, suggestionsFor(isPrivate = true))
     }
 
     @Test

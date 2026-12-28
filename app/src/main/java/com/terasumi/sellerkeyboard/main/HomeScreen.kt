@@ -70,6 +70,7 @@ import com.terasumi.sellerkeyboard.backend.RestorePlan
 import com.terasumi.sellerkeyboard.backend.SnippetBackupRepository
 import com.terasumi.sellerkeyboard.backend.planSnippetRestore
 import com.terasumi.sellerkeyboard.database.DatabaseHelper
+import com.terasumi.sellerkeyboard.database.SnippetImageStore
 import com.terasumi.sellerkeyboard.database.Snippets
 import com.terasumi.sellerkeyboard.ui.theme.SellerKeyboardTheme
 import kotlinx.coroutines.Dispatchers
@@ -175,7 +176,12 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(context) { refreshSnippets() }
+    LaunchedEffect(context) {
+        withContext(Dispatchers.IO) {
+            runCatching { DatabaseHelper(context).use(SnippetImageStore(context)::tidy) }
+        }
+        refreshSnippets()
+    }
 
     LaunchedEffect(authRepository) {
         val currentEmail = authRepository?.currentSession()?.email.orEmpty()

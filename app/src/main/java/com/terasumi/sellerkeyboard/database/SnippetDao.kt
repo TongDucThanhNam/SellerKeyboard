@@ -120,27 +120,6 @@ class SnippetsDao(private val dbHelper: DatabaseHelper) {
         SellerReplyTemplateDao(dbHelper).syncLegacy(snippetId, title, content, imageUrls)
     }
 
-    //Update by ID (no imageUrls)
-    fun updateSnippetByIdNoImageUrls(snippetId: Int, title: String, content: String) {
-        val db = dbHelper.writableDatabase
-        val values = ContentValues().apply {
-            put(SnippetsTable.COLUMN_TITLE, title)
-            put(SnippetsTable.COLUMN_CONTENT, content)
-        }
-        db.update(
-            SnippetsTable.TABLE_NAME,
-            values,
-            "${SnippetsTable.COLUMN_ID} = ?",
-            arrayOf(snippetId.toString())
-        )
-        val existing = fetchSnippetById(snippetId)
-        if (existing != null) {
-            SellerReplyTemplateDao(dbHelper).syncLegacy(
-                snippetId, existing.title, existing.content, existing.imageUrls
-            )
-        }
-    }
-
     //Delete by Id
     fun deleteSnippetById(id: Int): Int {
         val db = dbHelper.writableDatabase

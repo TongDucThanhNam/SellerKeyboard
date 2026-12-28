@@ -69,6 +69,7 @@
     <string name="images_section_title">Hình ảnh</string>
     <string name="images_section_description">Đính kèm tối đa năm ảnh sản phẩm hoặc ảnh phản hồi.</string>
     <string name="snippet_images_loading">Đang tải ảnh…</string>
+    <string name="snippet_image_unreadable">Không mở được một số ảnh.</string>
     <string name="snippet_tap_to_add_images">Nhấn vào ô để thêm ảnh</string>
     <plurals name="snippet_images_selected">
         <item quantity="other">Đã chọn %1$d ảnh</item>
@@ -162,11 +163,7 @@
     <string name="panel_back">Quay lại</string>
     <string name="panel_copy">Sao chép</string>
     <string name="entry_hint">Nhấn để nhập</string>
-    <string name="entry_space">Cách</string>
     <string name="entry_clear">Xoá hết</string>
-    <string name="entry_done">Xong</string>
-    <string name="entry_letters">Hiện chữ cái</string>
-    <string name="entry_numbers">Hiện số</string>
     <string name="emoji_search">Tìm biểu tượng</string>
     <string name="emoji_clear_recents">Xoá gần đây</string>
     <string name="replies_search">Tìm câu trả lời, thẻ hoặc /lệnh tắt</string>

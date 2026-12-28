@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -48,19 +49,18 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.bumptech.glide.Glide
+import com.terasumi.sellerkeyboard.AppRoute
 import com.terasumi.sellerkeyboard.NavigationViewModel
 import com.terasumi.sellerkeyboard.R
 import com.terasumi.sellerkeyboard.database.DatabaseHelper
+import com.terasumi.sellerkeyboard.database.SnippetImageStore
 import com.terasumi.sellerkeyboard.database.Snippets
 import com.terasumi.sellerkeyboard.ui.theme.SellerKeyboardTheme
 import com.terasumi.sellerkeyboard.ui.theme.spacing
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
-import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,6 +94,7 @@ fun AddSnippetScreen(
     val saveError = stringResource(R.string.snippet_save_error)
     val imageRemoved = stringResource(R.string.image_removed)
     val undo = stringResource(R.string.undo)
+    val imageUnreadable = stringResource(R.string.snippet_image_unreadable)
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetMultipleContents()
@@ -108,11 +109,11 @@ fun AddSnippetScreen(
         imageUris = limited
         isLoadingImages = true
         scope.launch {
-            val loaded = limited.map { uri ->
-                withContext(Dispatchers.IO) { loadBitmap(context, uri) }
-            }
-            bitmaps = loaded
+            val loaded = loadImages(context, limited)
+            imageUris = loaded.map { it.first }
+            bitmaps = loaded.map { it.second }
             isLoadingImages = false
+            if (loaded.size < limited.size) snackbarHostState.showSnackbar(imageUnreadable)
         }
     }
     val localLifecycleOwner = LocalLifecycleOwner.current
@@ -132,35 +133,28 @@ fun AddSnippetScreen(
         }
     }
 
-    val canSave = validateFormData(title, content) && !isSaving
+    val canSave = validateFormData(title, content) && !isSaving && !isLoadingImages
 
     fun saveSnippet() {
         attemptedSave = true
-        if (validateFormData(title, content) && !isSaving) {
+        if (canSave) {
             isSaving = true
             scope.launch {
                 try {
-                    val saved = withContext(Dispatchers.IO) {
-                        if (bitmaps.isEmpty()) {
-                            saveDataToSQLite(context, title, content, emptyList())
-                        } else {
-                            val imagePaths = bitmaps.map { bitmap ->
-                                saveImageToInternalStorage(context, bitmap)
-                            }
-                            saveDataToSQLite(context, title, content, imagePaths)
-                        }
-                        true
+                    withContext(Dispatchers.IO) {
+                        saveDataToSQLite(context, title, content, bitmaps.map(SnippetImageStore(context)::save))
                     }
-                    if (saved) {
-                        isSaving = false
-                        navController.popBackStack("main", inclusive = false)
-                    }
-                } catch (e: Exception) {
                     isSaving = false
-                    snackbarHostState.showSnackbar(e.message ?: saveError)
+                    navController.popBackStack(AppRoute.HOME, inclusive = false)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    isSaving = false
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(saveError)
                 }
             }
-        } else if (!isSaving) {
+        } else if (!isSaving && !isLoadingImages) {
             scope.launch { snackbarHostState.showSnackbar(formInvalid) }
         }
     }
@@ -189,7 +183,8 @@ fun AddSnippetScreen(
         scope.launch {
             val result = snackbarHostState.showSnackbar(
                 message = imageRemoved,
-                actionLabel = undo
+                actionLabel = undo,
+                duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed) {
                 lastRemoved?.let { (restoreIndex, data) ->
@@ -284,26 +279,28 @@ suspend fun loadBitmap(context: Context, uri: Uri): Bitmap = withContext(Dispatc
     Glide.with(context)
         .asBitmap()
         .load(uri)
-        .submit()
+        .centerInside()
+        .submit(MAX_IMAGE_SIDE_PX, MAX_IMAGE_SIDE_PX)
         .get()
 }
 
+/** Leaves out the pictures that cannot be read, so that one broken file does not cost the others. */
+internal suspend fun loadImages(context: Context, uris: List<Uri>): List<Pair<Uri, Bitmap>> =
+    uris.mapNotNull { uri ->
+        try {
+            uri to loadBitmap(context, uri)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+/** Sharp on every phone, while a camera photo would take over 40 MB of memory at full size. */
+private const val MAX_IMAGE_SIDE_PX = 2048
+
 fun validateFormData(title: String, content: String): Boolean {
     return title.isNotEmpty() && content.isNotEmpty()
-}
-
-
-private fun saveImageToInternalStorage(context: Context, bitmap: Bitmap): String {
-    val imageName = "img_" + UUID.randomUUID().toString() + ".jpg"
-    val file = File(context.cacheDir, imageName)
-    return try {
-        FileOutputStream(file).use { fos ->
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 100, fos)
-        }
-        file.absolutePath
-    } catch (_: IOException) {
-        ""
-    }
 }
 
 private fun saveDataToSQLite(
@@ -312,9 +309,7 @@ private fun saveDataToSQLite(
     content: String,
     imageUrls: List<String>
 ) {
-    val snippet = Snippets(0, title, content, imageUrls)
-    SnippetsDao(DatabaseHelper(context)).insertSnippet(snippet)
-    // Removed navigation from here to avoid double pop; UI layer handles navigation and snackbar.
+    DatabaseHelper(context).use { SnippetsDao(it).insertSnippet(Snippets(0, title, content, imageUrls)) }
 }
 
 @Preview(showBackground = true)

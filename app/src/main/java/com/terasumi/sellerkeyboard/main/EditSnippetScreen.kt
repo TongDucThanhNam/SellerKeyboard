@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -48,16 +49,15 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.terasumi.sellerkeyboard.R
 import com.terasumi.sellerkeyboard.database.DatabaseHelper
+import com.terasumi.sellerkeyboard.database.SnippetImageStore
 import com.terasumi.sellerkeyboard.database.Snippets
 import com.terasumi.sellerkeyboard.ui.theme.SellerKeyboardTheme
 import com.terasumi.sellerkeyboard.ui.theme.spacing
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
-import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,6 +88,7 @@ fun EditSnippetScreen(navController: NavHostController, snippetId: Int) {
     val updateError = stringResource(R.string.snippet_update_error)
     val imageRemoved = stringResource(R.string.image_removed)
     val undo = stringResource(R.string.undo)
+    val imageUnreadable = stringResource(R.string.snippet_image_unreadable)
 
     DisposableEffect(Unit) {
         onDispose {
@@ -120,12 +121,9 @@ fun EditSnippetScreen(navController: NavHostController, snippetId: Int) {
             if (urls.isNotEmpty()) {
                 isLoadingImages = true
                 val uris = urls.map { it.toUri() }
-                imageUris = uris
-                val loaded = mutableListOf<Bitmap>()
-                uris.forEach { uri ->
-                    runCatching { loaded += loadBitmap(context, uri) }
-                }
-                bitmaps = loaded
+                val loaded = loadImages(context, uris)
+                imageUris = loaded.map { it.first }
+                bitmaps = loaded.map { it.second }
             } else {
                 imageUris = emptyList()
                 bitmaps = emptyList()
@@ -152,17 +150,19 @@ fun EditSnippetScreen(navController: NavHostController, snippetId: Int) {
         imageUris = limited
         isLoadingImages = true
         scope.launch {
-            val loaded = limited.map { loadBitmap(context, it) }
-            bitmaps = loaded
+            val loaded = loadImages(context, limited)
+            imageUris = loaded.map { it.first }
+            bitmaps = loaded.map { it.second }
             isLoadingImages = false
+            if (loaded.size < limited.size) snackbarHostState.showSnackbar(imageUnreadable)
         }
     }
 
-    val canSave = validateFormData(title, content) && !isSaving
+    val canSave = validateFormData(title, content) && !isSaving && !isLoadingImages
 
     fun saveSnippet() {
         attemptedSave = true
-        if (validateFormData(title, content) && !isSaving) {
+        if (canSave) {
             isSaving = true
             scope.launch {
                 try {
@@ -172,19 +172,20 @@ fun EditSnippetScreen(navController: NavHostController, snippetId: Int) {
                             snippetId = snippetId,
                             title = title,
                             content = content,
-                            bitmaps = bitmaps
+                            images = imageUris.zip(bitmaps)
                         )
                     }
                     isSaving = false
                     navController.popBackStack()
-                } catch (e: Exception) {
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
                     isSaving = false
-                    snackbarHostState.showSnackbar(
-                        e.message ?: updateError
-                    )
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(updateError)
                 }
             }
-        } else if (!isSaving) {
+        } else if (!isSaving && !isLoadingImages) {
             scope.launch {
                 snackbarHostState.showSnackbar(formInvalid)
             }
@@ -216,7 +217,8 @@ fun EditSnippetScreen(navController: NavHostController, snippetId: Int) {
         scope.launch {
             val result = snackbarHostState.showSnackbar(
                 message = imageRemoved,
-                actionLabel = undo
+                actionLabel = undo,
+                duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed) {
                 lastRemoved?.let { (restoreIndex, data) ->
@@ -316,66 +318,17 @@ fun EditSnippetScreenPreview() {
     }
 }
 
-private suspend fun updateSnippet(
+private fun updateSnippet(
     context: Context,
     snippetId: Int,
     title: String,
     content: String,
-    bitmaps: List<Bitmap>
+    images: List<Pair<Uri, Bitmap>>
 ) {
-    if (bitmaps.isNotEmpty()) {
-        val imageUrls = bitmaps.map { bitmap -> saveImageWithGlide(bitmap, context) }
-        updateDataToSQLite(context, snippetId, title, content, imageUrls)
-    } else {
-        updateDataToSQLiteNoImage(context, snippetId, title, content)
-    }
-}
-
-private fun saveImageWithGlide(bitmap: Bitmap, context: Context): String {
-    return try {
-        val imageName = "img_" + UUID.randomUUID().toString() + ".jpg"
-        val file = File(context.cacheDir, imageName)
-        FileOutputStream(file).use { fos ->
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 100, fos)
-        }
-        file.absolutePath
-    } catch (_: IOException) {
-        ""
-    }
-}
-
-private fun updateDataToSQLite(
-    context: Context,
-    snippetId: Int,
-    title: String,
-    content: String,
-    imageUrls: List<String>
-) {
-    DatabaseHelper(context).use { db ->
-        val snippetsDao = SnippetsDao(db)
-        snippetsDao.updateSnippetById(
-            snippetId = snippetId,
-            title = title,
-            content = content,
-            imageUrls = imageUrls
-        )
-    }
-}
-
-private fun updateDataToSQLiteNoImage(
-    context: Context,
-    snippetId: Int,
-    title: String,
-    content: String
-) {
-    DatabaseHelper(context).use { db ->
-        val snippetsDao = SnippetsDao(db)
-        snippetsDao.updateSnippetByIdNoImageUrls(
-            snippetId = snippetId,
-            title = title,
-            content = content
-        )
-    }
+    val store = SnippetImageStore(context)
+    // Writing a stored picture again would lose quality with every edit.
+    val paths = images.map { (uri, bitmap) -> store.storedPath(uri) ?: store.save(bitmap) }
+    DatabaseHelper(context).use { SnippetsDao(it).updateSnippetById(snippetId, title, content, paths) }
 }
 
 private fun String.toUri(): Uri {

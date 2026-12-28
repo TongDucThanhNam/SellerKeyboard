@@ -71,6 +71,7 @@
     <string name="images_section_title">Images</string>
     <string name="images_section_description">Attach up to five product or reply images.</string>
     <string name="snippet_images_loading">Loading images…</string>
+    <string name="snippet_image_unreadable">Some pictures could not be opened.</string>
     <string name="snippet_tap_to_add_images">Tap the tile to add images</string>
     <plurals name="snippet_images_selected">
         <item quantity="one">%1$d image selected</item>
@@ -166,11 +167,7 @@
     <string name="panel_back">Back</string>
     <string name="panel_copy">Copy</string>
     <string name="entry_hint">Tap to enter text</string>
-    <string name="entry_space">Space</string>
     <string name="entry_clear">Clear</string>
-    <string name="entry_done">Done</string>
-    <string name="entry_letters">Show letters</string>
-    <string name="entry_numbers">Show numbers</string>
     <string name="emoji_search">Search emoji</string>
     <string name="emoji_clear_recents">Clear recents</string>
     <string name="replies_search">Search replies, tags, or /shortcut</string>
