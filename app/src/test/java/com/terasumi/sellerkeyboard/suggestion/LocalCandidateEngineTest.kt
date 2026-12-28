@@ -74,4 +74,92 @@ class LocalCandidateEngineTest {
         assertEquals("ơn", suggestions.single().text)
         assertEquals(CandidateKind.NEXT_WORD, suggestions.single().kind)
     }
+
+    @Test
+    fun unmarkedLetters_findMarkedWords_butTypedMarksAreRespected() {
+        val lexicon = LocalCandidateEngine()
+        assertTrue("giá" in lexicon.texts("gia"))
+        assertTrue("được" in lexicon.texts("duoc"))
+        assertTrue("đơn" in lexicon.texts("đơ"))
+        assertTrue(lexicon.texts("giá").none { it.startsWith("giao") || it.startsWith("giảm") })
+        assertTrue(lexicon.texts("đ").all { it.startsWith("đ") })
+    }
+
+    @Test
+    fun thePreviousWord_decidesBetweenWordsWithTheSameLetters() {
+        val lexicon = LocalCandidateEngine()
+        assertEquals("giá", lexicon.texts("gia", previous = "giảm").first())
+        assertEquals("khoản", lexicon.texts("khoa", previous = "chuyển").first())
+        assertEquals("nhiêu", lexicon.texts("nh", previous = "bao").first())
+        assertEquals("hàng", lexicon.texts("ha", previous = "Đơn").first())
+    }
+
+    @Test
+    fun suggestions_followTheCapitalsOfTheTypedWord() {
+        val lexicon = LocalCandidateEngine()
+        assertTrue("Không" in lexicon.texts("K"))
+        assertTrue("Giá" in lexicon.texts("Gia"))
+        assertTrue("GIÁ" in lexicon.texts("GIA"))
+    }
+
+    @Test
+    fun aFinishedVietnameseWord_staysTheFirstChoice() {
+        val lexicon = LocalCandidateEngine()
+        listOf("bạn", "giá", "được", "hàng", "chuyển").forEach { word ->
+            assertEquals(word, lexicon.texts(word).first())
+        }
+    }
+
+    @Test
+    fun theTypedText_isAlwaysOnOffer() {
+        val lexicon = LocalCandidateEngine()
+        listOf("nghiem", "Zxq", "ngoằn", "lan").forEach { word ->
+            assertTrue(word, word in lexicon.texts(word))
+        }
+    }
+
+    @Test
+    fun anEnglishWordThatTelexChanged_isOfferedAsTyped() {
+        val suggestions = LocalCandidateEngine()
+            .suggest(CandidateQuery(currentToken = "oder", rawTelexToken = "order"))
+        assertEquals("order", suggestions.first().text)
+        assertEquals(4, suggestions.first().replaceBeforeUtf16)
+    }
+
+    @Test
+    fun aSlipOfTheFinger_isSuggestedButNeverAppliedToVietnamese() {
+        val lexicon = LocalCandidateEngine()
+        assertTrue("hàng" in lexicon.texts("hnag"))
+        val vietnamese = listOf(
+            "hnag", "khong", "duoc", "nghieng", "thuong", "nguyen", "form", "text", "nghiêgn", "toán", "Trang"
+        )
+        vietnamese.forEach { word ->
+            assertNull(word, lexicon.autoCorrection(CandidateQuery(currentToken = word)))
+        }
+    }
+
+    @Test
+    fun aWordWithoutKnownFollowers_getsTheCommonOnes() {
+        val lexicon = LocalCandidateEngine(commonNextWords = SellerLexicon.commonNextWords)
+        assertEquals(listOf("hàng", "này", "ạ"), lexicon.nextTexts("đơn"))
+        assertEquals(SellerLexicon.commonNextWords, lexicon.nextTexts("Lan"))
+        assertTrue(lexicon.suggest(CandidateQuery(currentToken = "", previousToken = null)).isEmpty())
+    }
+
+    @Test
+    fun aQuery_isFastEnoughForEveryKeyPress() {
+        val lexicon = LocalCandidateEngine()
+        val prefixes = listOf("k", "gi", "hàn", "chuy", "ngh", "deliv", "zzzz")
+        repeat(300) { prefixes.forEach { lexicon.texts(it, previous = "đơn") } }
+        val start = System.nanoTime()
+        repeat(100) { prefixes.forEach { lexicon.texts(it, previous = "đơn") } }
+        val microsPerQuery = (System.nanoTime() - start) / 1_000.0 / (100 * prefixes.size)
+        println("CANDIDATE_QUERY words=${SellerLexicon.words.size} pairs=${SellerLexicon.nextWords.values.sumOf { it.size }} microsPerQuery=$microsPerQuery")
+        assertTrue("$microsPerQuery µs", microsPerQuery < 2_000)
+    }
+
+    private fun LocalCandidateEngine.texts(token: String, previous: String? = null) =
+        suggest(CandidateQuery(currentToken = token, previousToken = previous)).map { it.text }
+
+    private fun LocalCandidateEngine.nextTexts(previous: String) = texts("", previous)
 }
