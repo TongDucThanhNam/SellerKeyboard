@@ -86,7 +86,21 @@ Protected tokens (email, URL, phone, money, SKU, order/tracking/discount IDs, pr
 
 ## Template and rich-content behavior
 
+A template can have blanks with any name, written as `{{tên khách}}`. The review surface shows the text with its open blanks highlighted, and its one button leads from blank to blank and then inserts. A tapped shortcut such as `/gia` goes straight to that surface, and the reply replaces the shortcut.
+
 A parameterized template is committed only after every required variable is resolved and the user confirms the review surface. The insert is atomic and opens an exact-suffix, session-scoped immediate-Backspace undo window; a changed suffix, cursor move, unrelated action, or session change closes it. Rich content is offered only when MIME negotiation succeeds; rejection or unsupported MIME falls back to reviewed product text and URL without losing data.
+
+## Typing inside a panel
+
+The search fields and blanks of the panels are typed with the regular keys at their full size, with Telex. While one is being typed into, the 48 dp strip shows its text in place of the tools, with a button to go back and one to clear. Nothing of it reaches the app.
+
+## Calculator
+
+The result shows while typing. Unfinished operators at the end are ignored, and an operator typed after another replaces it. Arithmetic is decimal, so `0,1 + 0,2` is `0,3`. A percentage after plus or minus is taken of what stands before it: `350.000 − 10%` is `315.000`; elsewhere it is a hundredth. A division by zero has no result, and inserting it shows an error until the next key.
+
+Insert writes the result as `1.250.000,5` into text fields, and as plain digits into number fields, rounded to a whole number where the field takes no decimals. "Whole calculation" writes `2 × 350.000 = 700.000`. After inserting, an operator continues from the result and a digit starts over.
+
+The seller formulas are in `seller-calculator-formulas.md`. The Next key moves between their fields. After inserting, the first field is selected so that the next price replaces it while the percentage stays.
 
 ## Voice review
 

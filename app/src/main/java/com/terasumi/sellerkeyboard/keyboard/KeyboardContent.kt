@@ -60,6 +60,9 @@ internal fun KeyboardContent(host: KeyboardHost) {
 
     // The copied message that the replies were opened for.
     var customerMessage by remember(host.session.id) { mutableStateOf<String?>(null) }
+    // The reply whose typed shortcut was tapped, while it still has blanks.
+    var replyToFill by remember(host.session.id) { mutableStateOf<ReplyToFill?>(null) }
+    val entry = remember { InImeEntryState() }
 
     fun startVoice() {
         host.input.finishComposing()
@@ -80,12 +83,22 @@ internal fun KeyboardContent(host: KeyboardHost) {
                 host = host,
                 onFindReplies = { message ->
                     customerMessage = message
+                    replyToFill = null
+                    host.showSurface(ActiveImeSurface.REPLIES)
+                },
+                onFillReply = { reply ->
+                    customerMessage = null
+                    replyToFill = reply
                     host.showSurface(ActiveImeSurface.REPLIES)
                 },
                 colors = colors,
                 isLandscape = isLandscape,
                 page = page,
                 toolbar = {
+                    entry.field?.let { field ->
+                        InImeEntryBar(field, colors)
+                        return@KeyboardStrip
+                    }
                     Toolbar(
                         host = host,
                         colors = colors,
@@ -93,6 +106,7 @@ internal fun KeyboardContent(host: KeyboardHost) {
                         page = page,
                         onSelectPage = { selected ->
                             customerMessage = null
+                            replyToFill = null
                             host.showSurface(selected.surface)
                         },
                         onStartVoice = ::startVoice,
@@ -122,13 +136,13 @@ internal fun KeyboardContent(host: KeyboardHost) {
             if (page == KeyboardPage.Keyboard) {
                 Keys(host, colors, isLandscape)
             } else {
-                val typing = InImeTyping(
-                    style = keyStyle(host.preferences, colors, isLandscape),
-                    isVietnameseOn = host.isVietnameseOn,
-                    onKeyDown = host::playKeyFeedback
-                )
+                val style = keyStyle(host.preferences, colors, isLandscape)
+                val hasNumberRow = host.preferences.numberRow && !isLandscape
+                val typing = remember(host, style, host.isVietnameseOn, hasNumberRow, entry) {
+                    InImeTyping(style, host.isVietnameseOn, hasNumberRow, host::playKeyFeedback, entry)
+                }
                 CompositionLocalProvider(LocalInImeTyping provides typing) {
-                    Panel(host, colors, isLandscape, page, customerMessage, onStartVoice = ::startVoice)
+                    Panel(host, colors, isLandscape, page, customerMessage, replyToFill, onStartVoice = ::startVoice)
                 }
             }
         }
@@ -254,10 +268,12 @@ private fun Panel(
     isLandscape: Boolean,
     page: KeyboardPage,
     customerMessage: String?,
+    replyToFill: ReplyToFill?,
     onStartVoice: () -> Unit
 ) {
     // As tall as the letters, so switching back and forth does not move the app behind.
     val height = panelHeight(host.preferences, isLandscape)
+    // The seller formulas need a little more when the letters are set very low.
     val isFixedHeight = page != KeyboardPage.Calculator
     Box(modifier = if (isFixedHeight) Modifier.height(height) else Modifier.heightIn(min = height)) {
         when (page) {
@@ -268,6 +284,8 @@ private fun Panel(
                 activeProfileId = host.session.activeProfileId,
                 preferredReplyPackId = host.session.preferredReplyPackId,
                 customerMessage = customerMessage,
+                replyToFill = replyToFill,
+                onAddReply = host::openApp,
                 onOpenTool = { toolId ->
                     when (toolId) {
                         "products" -> host.showSurface(ActiveImeSurface.PRODUCTS)
@@ -281,11 +299,10 @@ private fun Panel(
                 },
                 onAction = host.input::perform
             )
-            KeyboardPage.Calculator -> CalculatorHub(
-                myColor = colors,
-                isLandscape = isLandscape,
-                formulaHeight = height,
-                onAction = host.input::perform
+            KeyboardPage.Calculator -> CalculatorPanel(
+                height = height,
+                format = AmountFormat.of(host.session.fieldKind),
+                onInsert = { host.input.perform(KeyboardAction.KeyPress(it)) }
             )
             KeyboardPage.Emoji -> EmojiKeyboard(
                 isLandscape = isLandscape,

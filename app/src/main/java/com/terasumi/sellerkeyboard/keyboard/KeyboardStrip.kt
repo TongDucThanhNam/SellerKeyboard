@@ -26,7 +26,6 @@ import com.terasumi.sellerkeyboard.R
 import com.terasumi.sellerkeyboard.autofill.EditorCompletionState
 import com.terasumi.sellerkeyboard.autofill.InlineAutofillState
 import com.terasumi.sellerkeyboard.clipboard.ClipboardItem
-import com.terasumi.sellerkeyboard.ime.ActiveImeSurface
 import com.terasumi.sellerkeyboard.ime.ContextStripArbitrator
 import com.terasumi.sellerkeyboard.ime.ContextStripAvailability
 import com.terasumi.sellerkeyboard.ime.ContextStripSource
@@ -50,6 +49,7 @@ internal const val RECENT_CLIP_MILLIS = 3 * 60 * 1_000L
 internal fun KeyboardStrip(
     host: KeyboardHost,
     onFindReplies: (message: String) -> Unit,
+    onFillReply: (ReplyToFill) -> Unit,
     colors: KeyboardColors,
     isLandscape: Boolean,
     page: KeyboardPage,
@@ -145,7 +145,7 @@ internal fun KeyboardStrip(
                                     )
                                 )
                             } else {
-                                host.showSurface(ActiveImeSurface.REPLIES)
+                                onFillReply(ReplyToFill(template, shortcuts.typedShortcut.length))
                             }
                         }
                     )

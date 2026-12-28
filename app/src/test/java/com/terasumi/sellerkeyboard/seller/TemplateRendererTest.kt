@@ -1,7 +1,6 @@
 package com.terasumi.sellerkeyboard.seller
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TemplateRendererTest {
@@ -19,15 +18,33 @@ class TemplateRendererTest {
     }
 
     @Test
-    fun unresolvedOrUnknownVariables_canNeverBeCommittedAsReady() {
-        val unresolved = TemplateRenderer.render("Mã {{tracking_code}}", emptyMap())
-        val invalid = TemplateRenderer.render("{{customer_secret}}", mapOf("customer_secret" to "x"))
-
+    fun unresolvedVariables_canNeverBeCommittedAsReady() {
         assertEquals(
             TemplateRenderResult.Unresolved(setOf("tracking_code")),
-            unresolved
+            TemplateRenderer.render("Mã {{tracking_code}}", emptyMap())
         )
-        assertTrue(invalid is TemplateRenderResult.Invalid)
+        assertEquals(
+            TemplateRenderResult.Unresolved(setOf("gia")),
+            TemplateRenderer.render("{{ten}} giá {{gia}}", mapOf("ten" to "Áo", "gia" to " "))
+        )
+    }
+
+    @Test
+    fun blanks_canHaveAnyNameAndKeepTheirOrder() {
+        val template = "Dạ {{tên khách}} ơi, {{ten}} giá {{gia_1}} ạ. {{}} {{ }} {ten}"
+        assertEquals(listOf("tên khách", "ten", "gia_1"), TemplateRenderer.variables(template).toList())
+        assertEquals(
+            TemplateRenderResult.Ready("Dạ Lan ơi, áo giá 350.000 ạ. {{}} {{ }} {ten}"),
+            TemplateRenderer.render(template, mapOf("tên khách" to "Lan", "ten" to "áo", "gia_1" to "350.000"))
+        )
+    }
+
+    @Test
+    fun insertedValues_areNotReadAsBlanks() {
+        assertEquals(
+            TemplateRenderResult.Ready("{{b}} x"),
+            TemplateRenderer.render("{{a}} {{b}}", mapOf("a" to "{{b}}", "b" to "x"))
+        )
     }
 
     @Test

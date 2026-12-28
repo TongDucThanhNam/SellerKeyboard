@@ -13,8 +13,6 @@
     <string name="edit_snippet">Edit Snippet</string>
 
     <!-- Form -->
-    <string name="enter_label">Enter Label</string>
-    <string name="enter_content">Enter Content</string>
     <string name="save">Save</string>
 
     <!-- Menu -->
@@ -31,10 +29,6 @@
     <string name="products">Products</string>
 
     <!-- Calculator -->
-    <string name="enter_expression">Enter Expression</string>
-    <string name="send_expression">Send Expression</string>
-    <string name="send_result">Send Result</string>
-    <string name="result_label">Result</string>
     <string name="invalid_expression">Invalid expression</string>
 
     <string name="keyboard">Keyboard</string>
@@ -55,34 +49,20 @@
     <string name="snippet_image">Snippet image</string>
     <string name="delete_snippet">Delete snippet</string>
     <string name="back">Back</string>
-    <string name="snippet_form_invalid">Enter a label and content to save this snippet.</string>
     <string name="snippet_save_error">Could not save snippet</string>
-    <string name="snippet_update_error">Could not update snippet</string>
-    <string name="snippet_form_section_title">Snippet details</string>
-    <string name="snippet_form_section_description">Keep the label short and write the exact message you want to reuse.</string>
     <string name="snippet_title_placeholder">Order confirmation</string>
     <string name="snippet_content_placeholder">Write the reply you want to send to customers.</string>
-    <string name="title_required">Label required</string>
-    <string name="content_required">Content required</string>
     <string name="title_helper">Shown in the keyboard snippet list</string>
-    <string name="content_helper">Saved as the reusable reply content</string>
-    <string name="clear_title">Clear label</string>
-    <string name="clear_content">Clear content</string>
     <string name="images_section_title">Images</string>
-    <string name="images_section_description">Attach up to five product or reply images.</string>
-    <string name="snippet_images_loading">Loading images…</string>
     <string name="snippet_image_unreadable">Some pictures could not be opened.</string>
-    <string name="snippet_tap_to_add_images">Tap the tile to add images</string>
     <plurals name="snippet_images_selected">
         <item quantity="one">%1$d image selected</item>
         <item quantity="other">%1$d images selected</item>
     </plurals>
     <string name="image_removed">Image removed</string>
     <string name="undo">Undo</string>
-    <string name="selected_image">Selected image %1$d</string>
     <string name="remove_image">Remove image</string>
     <string name="add_images">Add images</string>
-    <string name="max_images_count">Max %1$d</string>
     <string name="preview_image">Preview image</string>
     <string name="onboarding_step_enable_title">Enable the keyboard</string>
     <string name="onboarding_step_enable_description">Turn on Eragear Keyboard Copilot in Android input settings.</string>
@@ -165,7 +145,6 @@
     <string name="panel_insert">Insert</string>
     <string name="panel_retry">Retry</string>
     <string name="panel_back">Back</string>
-    <string name="panel_copy">Copy</string>
     <string name="entry_hint">Tap to enter text</string>
     <string name="entry_clear">Clear</string>
     <string name="emoji_search">Search emoji</string>
@@ -177,13 +156,11 @@
     <string name="replies_sort_alphabetical">A–Z</string>
     <string name="replies_sort_category">Category</string>
     <string name="replies_reset_ranking">Reset ranking</string>
-    <string name="replies_empty">No saved replies match.</string>
     <string name="replies_open_tool">Open %1$s</string>
     <string name="replies_reply_description">Reply %1$s</string>
     <string name="replies_add_favorite">Add favorite for %1$s</string>
     <string name="replies_remove_favorite">Remove favorite for %1$s</string>
     <string name="replies_use_value">Use %1$s</string>
-    <string name="replies_missing_values">Fill in every field before inserting.</string>
     <string name="replies_insert">Insert reviewed reply</string>
     <string name="tool_products">Products and promotions</string>
     <string name="tool_clipboard">Clipboard and copied details</string>
@@ -210,9 +187,7 @@
     <string name="translate_unavailable">Translation needs Android 11 or newer.</string>
     <string name="translate_model_deleted">Offline model deleted.</string>
     <string name="translate_warning">Machine translation can be wrong. Check it before sending.</string>
-    <string name="calculator_general">General</string>
     <string name="calculator_seller">Seller</string>
-    <string name="calculator_calculate">Calculate</string>
     <string name="calculator_insert_value">Insert %1$s</string>
     <string name="calculator_estimate_note">Estimates only; not accounting or tax advice.</string>
     <string name="voice_idle">Voice input idle</string>
@@ -410,4 +385,32 @@
         <item quantity="one">Imported %1$d reply.</item>
         <item quantity="other">Imported %1$d replies.</item>
     </plurals>
+
+    <!-- Calculator, replies and the snippet form -->
+    <string name="calculator_whole">Whole calculation</string>
+    <string name="calculator_insert_result">Insert result</string>
+    <string name="calculator_next">Next</string>
+    <string name="formula_discounted_price">Discounted price</string>
+    <string name="formula_selling_price">Selling price</string>
+    <string name="formula_total">Total</string>
+    <string name="formula_discount_too_high">A discount cannot be more than 100%.</string>
+    <string name="formula_margin_too_high">The margin has to be below 100%.</string>
+    <string name="formula_no_quantity">Enter a quantity of 1 or more.</string>
+    <string name="replies_sort">Sort replies</string>
+    <string name="replies_no_match">No reply matches.</string>
+    <string name="replies_none">No replies yet. Those you write in the app show up here.</string>
+    <string name="replies_add">Add in the app</string>
+    <string name="replies_show_all">Show all</string>
+    <string name="replies_fill">Fill in: %1$s</string>
+    <string name="blank_customer_name">customer name</string>
+    <string name="blank_order_id">order number</string>
+    <string name="blank_tracking_code">tracking code</string>
+    <string name="blank_product_name">product name</string>
+    <string name="blank_product_url">product link</string>
+    <string name="blank_price">price</string>
+    <string name="blank_discount_code">discount code</string>
+    <string name="blank_shop_name">shop name</string>
+    <string name="blank_shipping_date">shipping date</string>
+    <string name="snippet_title">Title</string>
+    <string name="snippet_content">Message</string>
 </resources>

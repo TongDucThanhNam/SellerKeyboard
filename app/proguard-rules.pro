@@ -52,12 +52,6 @@
 }
 
 # ──────────────────────────────────────────────
-# exp4j 0.4.x (calculator expression evaluator)
-# Library uses reflection to find built-in functions/operators.
-# ──────────────────────────────────────────────
--keep class net.objecthunter.exp4j.** { *; }
-
-# ──────────────────────────────────────────────
 # Lottie Compose
 # Keep OkIO/OkHTTP internals that Lottie may reach via optional deps.
 # ──────────────────────────────────────────────

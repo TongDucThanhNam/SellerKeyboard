@@ -33,6 +33,7 @@ internal data class KeyboardGeometry(
     val rows: List<List<KeyBounds>>
 ) {
     val keys: List<KeyBounds> = rows.flatten()
+    val isPad: Boolean = rows.all { it.size <= MAX_PAD_COLUMNS }
 
     fun keyAt(position: Offset): KeyBounds? {
         if (position.y < 0f || position.y >= height) return null
@@ -96,13 +97,13 @@ internal data class KeyboardGeometry(
 }
 
 private const val TEXT_COLUMNS = 10f
-private const val MAX_PAD_COLUMNS = 4
+private const val MAX_PAD_COLUMNS = 5
 private const val WIDE_KEY_UNITS = 1.5f
 
 /** Rows of a text layout without its optional number row. */
 private const val MAIN_ROWS = 4
 
-/** Numeric keypads have three or four wide columns, everything else is a ten-column grid. */
+/** Number pads have up to five wide columns, everything else is a ten-column grid. */
 internal fun columnCount(rows: List<List<KeyboardKeyDefinition>>): Float {
     val widest = rows.maxOf { it.size }
     return if (widest <= MAX_PAD_COLUMNS) widest.toFloat() else TEXT_COLUMNS

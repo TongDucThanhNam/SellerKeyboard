@@ -19,21 +19,19 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.terasumi.sellerkeyboard.main.AddSnippetScreen
 import com.terasumi.sellerkeyboard.main.AppProfilesScreen
 import com.terasumi.sellerkeyboard.main.BoardingScreen
-import com.terasumi.sellerkeyboard.main.EditSnippetScreen
 import com.terasumi.sellerkeyboard.main.HomeScreen
 import com.terasumi.sellerkeyboard.main.KeyboardSettingsScreen
 import com.terasumi.sellerkeyboard.main.ProductsScreen
 import com.terasumi.sellerkeyboard.main.ReplyPackScreen
 import com.terasumi.sellerkeyboard.main.ReplyTemplatesScreen
+import com.terasumi.sellerkeyboard.main.SnippetFormScreen
 import com.terasumi.sellerkeyboard.service.SellerKeyboard
 import com.terasumi.sellerkeyboard.ui.theme.SellerKeyboardTheme
 import androidx.core.content.ContextCompat
@@ -124,6 +122,11 @@ class HomeActivity : ComponentActivity() {
                 .putExtra(EXTRA_OPEN_SETTINGS, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
+        /** Opens the app from the keyboard. */
+        fun homeIntent(context: Context): Intent =
+            Intent(context, HomeActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
         fun recordAudioPermissionIntent(context: Context): Intent {
             return Intent(context, HomeActivity::class.java).apply {
                 putExtra(EXTRA_REQUEST_RECORD_AUDIO_PERMISSION, true)
@@ -175,7 +178,6 @@ internal object AppRoute {
 @Composable
 fun MainScreen(
     isSellerKeyboardEnabled: Boolean,
-    navigationViewModel: NavigationViewModel = viewModel(),
     opensSettings: Boolean = false,
     onSettingsOpened: () -> Unit = {}
 ) {
@@ -215,15 +217,13 @@ fun MainScreen(
         composable(AppRoute.TEMPLATES) { ReplyTemplatesScreen(onBack = goBack) }
         composable(AppRoute.PROFILES) { AppProfilesScreen(onBack = goBack) }
         composable(AppRoute.REPLY_PACKS) { ReplyPackScreen(onBack = goBack) }
-        composable(AppRoute.ADD_SNIPPET) {
-            AddSnippetScreen(navController = navController, navigationViewModel = navigationViewModel)
-        }
+        composable(AppRoute.ADD_SNIPPET) { SnippetFormScreen(snippetId = null, onBack = goBack) }
         composable(
             AppRoute.EDIT_SNIPPET,
             arguments = listOf(navArgument("snippetId") { type = NavType.IntType })
         ) { entry ->
             entry.arguments?.getInt("snippetId")?.let { id ->
-                EditSnippetScreen(navController = navController, snippetId = id)
+                SnippetFormScreen(snippetId = id, onBack = goBack)
             }
         }
     }

@@ -397,8 +397,8 @@ class ImeShowBenchmark {
         private const val UI_OBJECT_TIMEOUT_MILLIS = 10_000L
         private const val CANDIDATE_UI_TIMEOUT_MILLIS = 30_000L
         private const val CANDIDATE_POLL_MILLIS = 50L
-        private const val TEMPLATE_INSERT_X_PERCENT = 45
-        private const val TEMPLATE_INSERT_Y_PERCENT = 70
+        private const val TEMPLATE_INSERT_X_PERCENT = 50
+        private const val TEMPLATE_INSERT_Y_PERCENT = 93
         private const val LOCALIZED_UI_OBJECT_TIMEOUT_MILLIS = 2_000L
 
         @BeforeClass

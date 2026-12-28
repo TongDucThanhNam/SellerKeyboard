@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -132,6 +133,27 @@ class AppScreensTest {
     }
 
     @Test
+    fun editedSnippet_keepsWhatWasTypedWhenThePhoneIsTurned() {
+        val id = addSnippet("Bảng size")
+        val tester = StateRestorationTester(rule)
+        tester.setContent { SellerKeyboardTheme { SnippetFormScreen(snippetId = id, onBack = {}) } }
+        waitFor("Bảng size")
+        rule.onNodeWithText("Bảng size").performTextInput("Mới ")
+        tester.emulateSavedInstanceStateRestore()
+        rule.waitForIdle()
+        rule.onNodeWithText("Mới Bảng size").assertIsDisplayed()
+    }
+
+    @Test
+    fun snippetWithTheSamePictureTwice_opens() {
+        val path = SnippetImageStore(context).save(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888))
+        addSnippet("Bảng size", listOf(path, path))
+        open()
+        openEditor("Bảng size")
+        waitForImages(1)
+    }
+
+    @Test
     fun settings_areSavedAtOnce() {
         rule.setContent { KeyboardSettingsScreen(onBack = {}) }
         val settings = KeyboardSettingsRepository(context)
@@ -221,7 +243,9 @@ class AppScreensTest {
         scrollTo(hasText(string(R.string.save)))
         rule.onNodeWithText(string(R.string.save)).assertIsEnabled().performClick()
 
-        waitFor("Báo ship")
+        // The title is in the form as well, so only the list's own heading shows that it was saved.
+        waitFor(string(R.string.templates_title))
+        rule.onNodeWithText("Báo ship").assertIsDisplayed()
         val saved = SellerReplyTemplateDao(DatabaseHelper(context)).listActive().single()
         assertEquals("Ship {{phi}} ạ", saved.body)
         assertEquals(setOf("ship", "giao hàng"), saved.tags.toSet())

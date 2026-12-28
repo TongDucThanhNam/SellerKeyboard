@@ -1,5 +1,6 @@
 package com.terasumi.sellerkeyboard.service
 
+import android.content.Context
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.activity.ComponentActivity
@@ -9,9 +10,12 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
+import com.terasumi.sellerkeyboard.database.DatabaseHelper
+import com.terasumi.sellerkeyboard.database.SellerReplyTemplateDao
 import com.terasumi.sellerkeyboard.ime.ActiveImeSurface
 import com.terasumi.sellerkeyboard.profile.KeyboardProfile
 import com.terasumi.sellerkeyboard.profile.SharedPreferencesAppProfileStore
+import com.terasumi.sellerkeyboard.seller.SellerReplyTemplate
 import com.terasumi.sellerkeyboard.service.ImeHarness.Companion.hasDescriptionPrefix
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -141,12 +145,89 @@ class SellerKeyboardServiceTest {
     @Test
     fun panels_typeIntoTheirOwnFieldNotIntoTheApp() {
         val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
-        rule.runOnUiThread { ime.service.updateActiveSurface(ActiveImeSurface.REPLIES) }
-        rule.waitForIdle()
+        ime.open(ActiveImeSurface.REPLIES)
         ime.tap("Search seller replies and commands")
         ime.type("giar")
         rule.onAllNodes(hasText("giả")).assertCountEquals(1)
         assertEquals("", ime.text)
+    }
+
+    @Test
+    fun calculator_insertsItsResultIntoTheApp() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
+        ime.open(ActiveImeSurface.CALCULATOR)
+        ime.tapAll("3", "5", "0", "000", "×", "2", "−", "1", "0", "%", "Insert result")
+        assertEquals("630.000", ime.text)
+    }
+
+    @Test
+    fun calculator_writesPlainDigitsIntoANumberField() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_NUMBER)
+        ime.open(ActiveImeSurface.CALCULATOR)
+        ime.tapAll("5", "000", "×", "3", "Insert result")
+        assertEquals("15000", ime.text)
+    }
+
+    @Test
+    @Config(qualifiers = "land")
+    fun sellerCalculator_insertsAPriceAndIsReadyForTheNext() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
+        ime.open(ActiveImeSurface.CALCULATOR)
+        ime.tap(hasText("Seller"))
+        ime.tapAll("3", "5", "0", "000", "Next", "1", "0", "Insert result")
+        assertEquals("315.000₫", ime.text)
+        ime.tapAll("9", "0", "000")
+        rule.onAllNodes(hasText("81.000₫")).assertCountEquals(1)
+    }
+
+    @Test
+    fun calculators_keepDigitsThatArriveTogether() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
+        ime.open(ActiveImeSurface.CALCULATOR)
+        ime.tapTogether("4", "5", "6")
+        ime.tap("Insert result")
+        assertEquals("456", ime.text)
+
+        ime.tap(hasText("Seller"))
+        ime.tapTogether("9", "0", "00", "000")
+        ime.tapTogether("Next", "5")
+        ime.tapTogether("0", "Insert result")
+        // Half of 9.000.000, right after the 456.
+        assertEquals("4564.500.000₫", ime.text)
+    }
+
+    @Test
+    fun replyWithOwnBlanks_isFilledAndInserted() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT, prepare = ::addPriceReply)
+        ime.open(ActiveImeSurface.REPLIES)
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("Báo giá")).fetchSemanticsNodes().isNotEmpty() }
+        ime.tap(hasText("Báo giá"))
+        ime.tap(hasText("Fill in: ten"))
+        ime.type("aso thun")
+        ime.tap("Done")
+        ime.type("90k")
+        ime.tap("Done")
+        assertEquals("", ime.text)
+        ime.tap(hasText("Insert reviewed reply"))
+        assertEquals("Dạ áo thun giá 90k ạ", ime.text)
+    }
+
+    @Test
+    fun typedShortcut_isReplacedByItsFilledReply() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT, prepare = ::addPriceReply)
+        rule.runOnUiThread { ime.editor.setText("Chào bạn /") }
+        ime.moveCursor("Chào bạn /".length)
+        ime.type("gia")
+        val shortcut = hasText("Báo giá", substring = true)
+        rule.waitUntil(5_000) { rule.onAllNodes(shortcut).fetchSemanticsNodes().isNotEmpty() }
+        ime.tap(shortcut)
+        ime.tap(hasText("Fill in: ten"))
+        ime.type("vays")
+        ime.tap("Done")
+        ime.type("200k")
+        ime.tap("Done")
+        ime.tap(hasText("Insert reviewed reply"))
+        assertEquals("Chào bạn Dạ váy giá 200k ạ", ime.text)
     }
 
     @Test
@@ -168,5 +249,30 @@ class SellerKeyboardServiceTest {
         rule.onAllNodes(hasContentDescription("1")).assertCountEquals(0)
         ime.type("tooi")
         assertEquals("tôi", ime.text)
+    }
+
+    private fun ImeHarness.open(surface: ActiveImeSurface) {
+        rule.runOnUiThread { service.updateActiveSurface(surface) }
+        rule.waitForIdle()
+    }
+
+    private fun ImeHarness.tapAll(vararg descriptions: String) = descriptions.forEach { tap(it) }
+
+    /** All in one frame, so that nothing is drawn again in between. */
+    private fun ImeHarness.tapTogether(vararg descriptions: String) {
+        val first = centerOf(descriptions.first())
+        val offsets = descriptions.map { centerOf(it) - first }
+        touch(hasContentDescription(descriptions.first())) {
+            val start = center
+            offsets.forEachIndexed { pointer, offset -> down(pointer, start + offset) }
+            offsets.indices.forEach { up(it) }
+        }
+        deliverSelection()
+    }
+
+    private fun addPriceReply(context: Context) = DatabaseHelper(context).use {
+        SellerReplyTemplateDao(it).upsert(
+            SellerReplyTemplate(id = "price", title = "Báo giá", body = "Dạ {{ten}} giá {{gia}} ạ", shortcut = "/gia")
+        )
     }
 }

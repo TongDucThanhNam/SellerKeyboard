@@ -22,7 +22,11 @@ data class KeyboardKeyDefinition(
     val label: String,
     val contentDescription: String,
     val role: KeyboardKeyRole,
-    val action: KeyboardAction
+    val action: KeyboardAction,
+    /** Drawn like Shift rather than like a letter. */
+    val isMuted: Boolean = false,
+    /** What holding the key offers, or null for the usual accents and symbols. */
+    val alternatives: List<String>? = null
 )
 
 data class KeyboardLayoutModel(

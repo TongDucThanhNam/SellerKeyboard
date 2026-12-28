@@ -220,8 +220,7 @@ internal fun KeyboardKeys(
         ) {
             KeyLayer(geometry, hasNumberRow, isCapsLockOn(), style, spaceBar, controller, input)
             // The keys of a number pad are wide enough to see around a finger.
-            val isPad = geometry.rows.all { it.size <= 4 }
-            TouchOverlay(controller, if (isPad) style.copy(showPopups = false) else style)
+            TouchOverlay(controller, if (geometry.isPad) style.copy(showPopups = false) else style)
             StickyAlternatives(controller)
         }
     }
@@ -277,8 +276,15 @@ private fun alternativesFor(
     hasNumberRow: Boolean
 ): List<String> {
     if (key.role != KeyboardKeyRole.CHARACTER) return emptyList()
-    val hint = if (style.showSymbolHints) KeyAlternativeMap.hintFor(key.label, hasNumberRow) else null
-    return listOfNotNull(hint) + KeyAlternativeMap.forKey(key.label)
+    return key.alternatives
+        ?: (listOfNotNull(hintFor(key, style, hasNumberRow)) + KeyAlternativeMap.forKey(key.label))
+}
+
+/** The small symbol in the corner of a key. */
+private fun hintFor(key: KeyboardKeyDefinition, style: KeyboardKeyStyle, hasNumberRow: Boolean): String? = when {
+    key.alternatives != null -> key.alternatives.firstOrNull()
+    style.showSymbolHints -> KeyAlternativeMap.hintFor(key.label, hasNumberRow)
+    else -> null
 }
 
 private fun Modifier.keyTouches(controller: KeyTouchController): Modifier = pointerInput(controller) {
@@ -313,21 +319,16 @@ private fun KeyLayer(
     input: KeyboardKeyInput
 ) {
     val textMeasurer = rememberTextMeasurer(cacheSize = 128)
-    val isPad = geometry.rows.all { it.size <= 4 }
     Layout(
         modifier = Modifier.graphicsLayer(),
         content = {
             geometry.keys.forEach { bounds ->
                 Key(
                     bounds = bounds,
-                    hint = if (style.showSymbolHints) {
-                        KeyAlternativeMap.hintFor(bounds.key.label, hasNumberRow)
-                    } else {
-                        null
-                    },
+                    hint = hintFor(bounds.key, style, hasNumberRow),
                     hasAlternatives = alternativesFor(bounds.key, style, hasNumberRow).isNotEmpty(),
                     isCapsLockOn = isCapsLockOn && bounds.key.role == KeyboardKeyRole.SHIFT,
-                    isPad = isPad,
+                    isPad = geometry.isPad,
                     style = style,
                     spaceBar = spaceBar,
                     textMeasurer = textMeasurer,
@@ -608,7 +609,8 @@ private fun Density.keyCorner(style: KeyboardKeyStyle) =
     CornerRadius((if (style.isLandscape) 6.dp else 8.dp).toPx())
 
 private fun keyFaceColor(key: KeyboardKeyDefinition, colors: KeyboardColors): Color = when (key.role) {
-    KeyboardKeyRole.CHARACTER, KeyboardKeyRole.SPACE -> colors.spaceBarBackground
+    KeyboardKeyRole.CHARACTER, KeyboardKeyRole.SPACE ->
+        if (key.isMuted) colors.keyAltBackground else colors.spaceBarBackground
     KeyboardKeyRole.ENTER -> colors.keyActionBackground
     else -> colors.keyAltBackground
 }
@@ -668,7 +670,7 @@ internal fun localizedDescription(key: KeyboardKeyDefinition): String = when (ke
 
 private fun keyText(key: KeyboardKeyDefinition, spaceBar: SpaceBarLabel): String = when (key.role) {
     KeyboardKeyRole.SPACE -> spaceBar.text
-    KeyboardKeyRole.ENTER -> key.contentDescription
+    KeyboardKeyRole.ENTER -> if (key.label == "enter") key.contentDescription else key.label
     KeyboardKeyRole.LAYOUT_SWITCH -> when (key.label) {
         "symbols" -> "=\\<"
         "123?" -> "?123"
@@ -685,12 +687,14 @@ private fun keyFontSize(
     isLandscape: Boolean
 ): TextUnit = when (key.role) {
     KeyboardKeyRole.CHARACTER -> when {
-        isPad -> 24.sp
+        isPad && text.length > 3 -> 15.sp
+        isPad -> if (isLandscape) 21.sp else 24.sp
         isLandscape -> 19.sp
         else -> 22.sp
     }
     KeyboardKeyRole.SPACE -> 13.sp
     else -> when {
+        isPad -> 16.sp
         text.length > 5 -> 12.sp
         isLandscape -> 14.sp
         else -> 15.sp

@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,7 +49,23 @@ fun EmojiKeyboard(
     val recentProvider = remember(context) { LocalRecentEmojiProvider(context) }
     val searchResults = remember(query) { EmojiSearchIndex.search(query) }
 
+    fun pick(emoji: String) {
+        recentProvider.recordSelection(emoji)
+        onEmoji(emoji)
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
+        if (queryEditing) {
+            if (!isLandscape) EmojiRow(searchResults, ::pick, Modifier.height(44.dp))
+            InImeTextEntry(
+                label = stringResource(R.string.emoji_search),
+                value = { query },
+                onValueChange = { query = it },
+                onDone = { queryEditing = false },
+                showsNumberRow = false
+            )
+            return@Column
+        }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -58,6 +77,7 @@ fun EmojiKeyboard(
                 accessibilityLabel = stringResource(R.string.emoji_search),
                 onClick = { queryEditing = true },
                 modifier = Modifier.weight(1f),
+                icon = Icons.Default.Search
             )
             TextButton(onClick = {
                 recentProvider.clear()
@@ -67,33 +87,8 @@ fun EmojiKeyboard(
             }
         }
 
-        if (queryEditing) {
-            CompactInImeTextKeypad(
-                value = { query },
-                onValueChange = { query = it },
-                onDone = { queryEditing = false },
-                modifier = Modifier.padding(horizontal = 8.dp)
-            )
-        } else if (query.isNotBlank()) {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                items(searchResults, key = { it }) { emoji ->
-                    Text(
-                        text = emoji,
-                        fontSize = 30.sp,
-                        modifier = Modifier
-                            .semantics { contentDescription = "$emoji emoji" }
-                            .clickable {
-                                recentProvider.recordSelection(emoji)
-                                onEmoji(emoji)
-                            }
-                            .padding(10.dp)
-                    )
-                }
-            }
+        if (query.isNotBlank()) {
+            EmojiRow(searchResults, ::pick, Modifier.weight(1f))
         } else {
             key(pickerGeneration) {
                 AndroidView(
@@ -110,6 +105,26 @@ fun EmojiKeyboard(
                         .weight(1f)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun EmojiRow(emojis: List<String>, onPick: (String) -> Unit, modifier: Modifier) {
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        items(emojis, key = { it }) { emoji ->
+            Text(
+                text = emoji,
+                fontSize = 28.sp,
+                modifier = Modifier
+                    .semantics { contentDescription = "$emoji emoji" }
+                    .clickable { onPick(emoji) }
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            )
         }
     }
 }

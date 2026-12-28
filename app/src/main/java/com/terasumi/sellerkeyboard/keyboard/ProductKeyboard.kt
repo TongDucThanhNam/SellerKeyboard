@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -87,8 +89,18 @@ fun ProductKeyboard(
         return
     }
 
+    if (queryEditing) {
+        InImeTextEntry(
+            label = stringResource(R.string.products_search),
+            value = { query },
+            onValueChange = { query = it },
+            onDone = { queryEditing = false }
+        )
+        return
+    }
+
     Column(
-        modifier = Modifier.fillMaxSize().padding(8.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         InImeTextField(
@@ -96,16 +108,9 @@ fun ProductKeyboard(
             label = stringResource(R.string.products_search),
             accessibilityLabel = stringResource(R.string.products_search),
             onClick = { queryEditing = true },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            icon = Icons.Default.Search
         )
-        if (queryEditing) {
-            CompactInImeTextKeypad(
-                value = { query },
-                onValueChange = { query = it },
-                onDone = { queryEditing = false }
-            )
-            return@Column
-        }
         if (visible.isEmpty()) Text(stringResource(R.string.products_empty))
         LazyColumn {
             items(visible, key = ProductReply::id) { item ->

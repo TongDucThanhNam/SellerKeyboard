@@ -67,6 +67,7 @@ import com.terasumi.sellerkeyboard.keyboard.KeyboardRuntimeCoordinator
 import com.terasumi.sellerkeyboard.keyboard.KeyboardRuntimeState
 import com.terasumi.sellerkeyboard.keyboard.TypingObserver
 import com.terasumi.sellerkeyboard.keyboard.TypingOptions
+import com.terasumi.sellerkeyboard.keyboard.openHome
 import com.terasumi.sellerkeyboard.keyboard.openKeyboardSettings
 import com.terasumi.sellerkeyboard.settings.KeyboardSettingsRepository
 import com.terasumi.sellerkeyboard.settings.KeyboardPreferences
@@ -306,6 +307,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
             doCommitContent(imageUrl, fallbackText)
         }
         override fun openSettings() = openKeyboardSettings()
+        override fun openApp() = openHome()
     }
 
     override fun onCreateInputView(): View {

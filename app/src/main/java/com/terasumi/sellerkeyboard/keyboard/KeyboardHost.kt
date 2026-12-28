@@ -58,6 +58,9 @@ internal interface KeyboardHost {
     fun commitCompletion(item: EditorCompletionItem)
     fun commitProductImage(imageUrl: String, fallbackText: String)
     fun openSettings()
+
+    /** Opens the app where replies and products are written. */
+    fun openApp()
 }
 
 /** Shows the keyboard without a service or an editor, for previews. */
@@ -103,6 +106,7 @@ internal class PreviewKeyboardHost(private val context: Context) : KeyboardHost 
     override fun commitCompletion(item: EditorCompletionItem) = Unit
     override fun commitProductImage(imageUrl: String, fallbackText: String) = Unit
     override fun openSettings() = context.openKeyboardSettings()
+    override fun openApp() = context.openHome()
 }
 
 internal fun Context.openKeyboardSettings() {
@@ -111,4 +115,8 @@ internal fun Context.openKeyboardSettings() {
             HomeActivity.keyboardSettingsIntent(this)
         )
     }
+}
+
+internal fun Context.openHome() {
+    runCatching { startActivity(HomeActivity.homeIntent(this)) }
 }

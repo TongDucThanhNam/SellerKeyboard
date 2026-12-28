@@ -183,8 +183,6 @@ dependencies {
     // Re-add when migrating to Room: room-runtime, room-ktx, room-compiler (KSP).
     //Gson
     implementation("com.google.code.gson:gson:2.15.0")
-    //exp4j
-    implementation("net.objecthunter:exp4j:0.4.8")
     //relay
     //lottie
     implementation("com.airbnb.android:lottie-compose:6.7.1")

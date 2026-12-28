@@ -13,8 +13,6 @@
     <string name="edit_snippet">Sửa mẫu</string>
 
     <!-- Form -->
-    <string name="enter_label">Nhập nhãn</string>
-    <string name="enter_content">Nhập nội dung</string>
     <string name="save">Lưu</string>
 
     <!-- Menu -->
@@ -31,10 +29,6 @@
     <string name="products">Sản phẩm</string>
 
     <!-- Calculator  -->
-    <string name="enter_expression">Nhập biểu thức</string>
-    <string name="send_expression">Gửi cả biểu thức</string>
-    <string name="send_result">Gửi kết quả</string>
-    <string name="result_label">Kết quả</string>
     <string name="invalid_expression">Biểu thức không hợp lệ</string>
 
     <string name="keyboard">Bàn phím</string>
@@ -53,33 +47,19 @@
     <string name="snippet_image">Ảnh của mẫu trả lời</string>
     <string name="delete_snippet">Xoá mẫu trả lời</string>
     <string name="back">Quay lại</string>
-    <string name="snippet_form_invalid">Nhập nhãn và nội dung để lưu mẫu trả lời này.</string>
     <string name="snippet_save_error">Không thể lưu mẫu trả lời</string>
-    <string name="snippet_update_error">Không thể cập nhật mẫu trả lời</string>
-    <string name="snippet_form_section_title">Thông tin mẫu trả lời</string>
-    <string name="snippet_form_section_description">Giữ nhãn ngắn gọn và nhập đúng nội dung bạn muốn dùng lại.</string>
     <string name="snippet_title_placeholder">Xác nhận đơn hàng</string>
     <string name="snippet_content_placeholder">Nhập nội dung phản hồi bạn muốn gửi cho khách.</string>
-    <string name="title_required">Cần nhập nhãn</string>
-    <string name="content_required">Cần nhập nội dung</string>
     <string name="title_helper">Hiển thị trong danh sách mẫu trả lời trên bàn phím</string>
-    <string name="content_helper">Được lưu làm nội dung phản hồi dùng lại</string>
-    <string name="clear_title">Xoá nhãn</string>
-    <string name="clear_content">Xoá nội dung</string>
     <string name="images_section_title">Hình ảnh</string>
-    <string name="images_section_description">Đính kèm tối đa năm ảnh sản phẩm hoặc ảnh phản hồi.</string>
-    <string name="snippet_images_loading">Đang tải ảnh…</string>
     <string name="snippet_image_unreadable">Không mở được một số ảnh.</string>
-    <string name="snippet_tap_to_add_images">Nhấn vào ô để thêm ảnh</string>
     <plurals name="snippet_images_selected">
         <item quantity="other">Đã chọn %1$d ảnh</item>
     </plurals>
     <string name="image_removed">Đã xoá ảnh</string>
     <string name="undo">Hoàn tác</string>
-    <string name="selected_image">Ảnh đã chọn %1$d</string>
     <string name="remove_image">Xoá ảnh</string>
     <string name="add_images">Thêm ảnh</string>
-    <string name="max_images_count">Tối đa %1$d</string>
     <string name="preview_image">Xem trước ảnh</string>
     <string name="onboarding_step_enable_title">Bật bàn phím</string>
     <string name="onboarding_step_enable_description">Bật Eragear Keyboard Copilot trong phần cài đặt bàn phím của Android.</string>
@@ -161,7 +141,6 @@
     <string name="panel_insert">Chèn</string>
     <string name="panel_retry">Thử lại</string>
     <string name="panel_back">Quay lại</string>
-    <string name="panel_copy">Sao chép</string>
     <string name="entry_hint">Nhấn để nhập</string>
     <string name="entry_clear">Xoá hết</string>
     <string name="emoji_search">Tìm biểu tượng</string>
@@ -173,13 +152,11 @@
     <string name="replies_sort_alphabetical">A–Z</string>
     <string name="replies_sort_category">Nhóm</string>
     <string name="replies_reset_ranking">Đặt lại thứ tự</string>
-    <string name="replies_empty">Không có câu trả lời nào phù hợp.</string>
     <string name="replies_open_tool">Mở %1$s</string>
     <string name="replies_reply_description">Câu trả lời %1$s</string>
     <string name="replies_add_favorite">Đánh dấu yêu thích %1$s</string>
     <string name="replies_remove_favorite">Bỏ yêu thích %1$s</string>
     <string name="replies_use_value">Dùng %1$s</string>
-    <string name="replies_missing_values">Điền đủ các ô trước khi chèn.</string>
     <string name="replies_insert">Chèn câu trả lời</string>
     <string name="tool_products">Sản phẩm và khuyến mãi</string>
     <string name="tool_clipboard">Bộ nhớ tạm và thông tin đã sao chép</string>
@@ -206,9 +183,7 @@
     <string name="translate_unavailable">Tính năng dịch cần Android 11 trở lên.</string>
     <string name="translate_model_deleted">Đã xoá dữ liệu dịch.</string>
     <string name="translate_warning">Bản dịch máy có thể sai. Hãy kiểm tra trước khi gửi.</string>
-    <string name="calculator_general">Thường</string>
     <string name="calculator_seller">Bán hàng</string>
-    <string name="calculator_calculate">Tính</string>
     <string name="calculator_insert_value">Chèn %1$s</string>
     <string name="calculator_estimate_note">Chỉ là ước tính, không thay cho tư vấn kế toán hoặc thuế.</string>
     <string name="voice_idle">Chưa nghe</string>
@@ -401,4 +376,32 @@
     <plurals name="pack_imported">
         <item quantity="other">Đã nhập %1$d câu trả lời.</item>
     </plurals>
+
+    <!-- Calculator, replies and the snippet form -->
+    <string name="calculator_whole">Cả phép tính</string>
+    <string name="calculator_insert_result">Chèn kết quả</string>
+    <string name="calculator_next">Tiếp</string>
+    <string name="formula_discounted_price">Giá sau giảm</string>
+    <string name="formula_selling_price">Giá bán</string>
+    <string name="formula_total">Tổng tiền</string>
+    <string name="formula_discount_too_high">Không thể giảm quá 100%.</string>
+    <string name="formula_margin_too_high">Biên lợi nhuận phải dưới 100%.</string>
+    <string name="formula_no_quantity">Nhập số lượng từ 1 trở lên.</string>
+    <string name="replies_sort">Sắp xếp câu trả lời</string>
+    <string name="replies_no_match">Không có câu trả lời nào khớp.</string>
+    <string name="replies_none">Chưa có câu trả lời nào. Mẫu bạn viết trong ứng dụng sẽ hiện ở đây.</string>
+    <string name="replies_add">Thêm trong ứng dụng</string>
+    <string name="replies_show_all">Xem tất cả</string>
+    <string name="replies_fill">Điền: %1$s</string>
+    <string name="blank_customer_name">tên khách</string>
+    <string name="blank_order_id">mã đơn</string>
+    <string name="blank_tracking_code">mã vận đơn</string>
+    <string name="blank_product_name">tên sản phẩm</string>
+    <string name="blank_product_url">link sản phẩm</string>
+    <string name="blank_price">giá</string>
+    <string name="blank_discount_code">mã giảm giá</string>
+    <string name="blank_shop_name">tên shop</string>
+    <string name="blank_shipping_date">ngày giao</string>
+    <string name="snippet_title">Tiêu đề</string>
+    <string name="snippet_content">Nội dung</string>
 </resources>

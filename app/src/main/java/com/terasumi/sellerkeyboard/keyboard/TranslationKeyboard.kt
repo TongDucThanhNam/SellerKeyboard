@@ -57,23 +57,13 @@ fun TranslationKeyboard(
     }
 
     if (draftEditing) {
-        Column(
-            modifier = modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            InImeTextField(
-                value = draft,
-                label = stringResource(R.string.translate_draft),
-                accessibilityLabel = stringResource(R.string.translate_draft),
-                onClick = {},
-                modifier = Modifier.fillMaxWidth()
-            )
-            CompactInImeTextKeypad(
-                value = { draft },
-                onValueChange = { draft = it },
-                onDone = { draftEditing = false }
-            )
-        }
+        InImeTextEntry(
+            label = stringResource(R.string.translate_draft),
+            value = { draft },
+            onValueChange = { draft = it },
+            onDone = { draftEditing = false },
+            modifier = modifier
+        )
         return
     }
 

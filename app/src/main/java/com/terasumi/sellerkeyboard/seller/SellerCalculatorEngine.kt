@@ -36,9 +36,10 @@ object SellerCalculatorEngine {
         val rounded = value.setScale(0, RoundingMode.HALF_UP).toPlainString()
         val negative = rounded.startsWith('-')
         val digits = rounded.removePrefix("-")
-        val grouped = digits.reversed().chunked(3).joinToString(".").reversed()
-        return (if (negative) "-" else "") + grouped + "₫"
+        return (if (negative) "-" else "") + groupThousands(digits) + "₫"
     }
+
+    fun groupThousands(digits: String): String = digits.reversed().chunked(3).joinToString(".").reversed()
 
     private fun BigDecimal.rate(): BigDecimal = divide(BigDecimal(100), 8, RoundingMode.HALF_UP)
     private fun BigDecimal.money(): BigDecimal = setScale(2, RoundingMode.HALF_UP).stripTrailingZeros()

@@ -121,8 +121,8 @@ fun ReplyTemplatesScreen(onBack: () -> Unit) {
         floatingActionButton = {
             if (editing == null) {
                 AddButton(
-                label = stringResource(R.string.template_add),
-                onClick = {
+                    label = stringResource(R.string.template_add),
+                    onClick = {
                         val now = System.currentTimeMillis()
                         val blank = SellerReplyTemplate(
                             id = UUID.randomUUID().toString(),
