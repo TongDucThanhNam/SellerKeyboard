@@ -27,23 +27,49 @@ class TelexProcessorTest {
     }
 
     @Test
-    fun backspace_updatesComposingTextUntilRawSyllableIsEmpty() {
+    fun backspace_removesOneVisibleLetterAtATime() {
         val fake = FakeImeConnection()
         val processor = TelexProcessor(InputConnectionOps { fake })
-        "aws".forEach { char -> processor.inputLetter(char.toString()) }
+        "ddawts".forEach { char -> processor.inputLetter(char.toString()) }
+        assertEquals("đắt", processor.composingText)
 
         assertTrue(processor.backspace())
-        assertEquals("aw", processor.rawSyllable)
-        assertEquals("ă", processor.composingText)
+        assertEquals("đắ", processor.composingText)
 
         assertTrue(processor.backspace())
-        assertEquals("a", processor.rawSyllable)
-        assertEquals("a", processor.composingText)
+        assertEquals("đ", processor.composingText)
+        assertTrue(processor.inputLetter("i"))
+        assertEquals("đi", processor.composingText)
 
+        assertTrue(processor.backspace())
         assertTrue(processor.backspace())
         assertEquals("", processor.rawSyllable)
         assertEquals("", processor.composingText)
         assertEquals("clearComposing", fake.calls.last())
+        assertFalse(processor.backspace())
+    }
+
+    @Test
+    fun commit_replacesATelexMixUpWithTheEnglishWord() {
+        val fake = FakeImeConnection()
+        val processor = TelexProcessor(InputConnectionOps { fake })
+        "data".forEach { char -> processor.inputLetter(char.toString()) }
+
+        assertTrue(processor.commitComposing())
+
+        assertEquals("commit:data", fake.calls.last())
+    }
+
+    @Test
+    fun resume_continuesAWordAlreadyInTheEditor() {
+        val fake = FakeImeConnection()
+        val processor = TelexProcessor(InputConnectionOps { fake })
+
+        assertTrue(processor.resume("viet", wordStart = 4))
+        assertTrue(processor.inputLetter("e"))
+        assertTrue(processor.inputLetter("j"))
+
+        assertEquals(listOf("region:4:8", "compose:viêt", "compose:việt"), fake.calls)
     }
 
     @Test
@@ -86,6 +112,11 @@ class TelexProcessorTest {
 
         override fun setComposingText(text: CharSequence, newCursorPosition: Int): Boolean {
             calls += if (text.isEmpty()) "clearComposing" else "compose:$text"
+            return true
+        }
+
+        override fun setComposingRegion(start: Int, end: Int): Boolean {
+            calls += "region:$start:$end"
             return true
         }
 

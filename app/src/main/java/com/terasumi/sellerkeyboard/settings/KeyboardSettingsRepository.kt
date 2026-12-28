@@ -112,6 +112,26 @@ class KeyboardSettingsRepository(context: Context) {
             )
         }
 
+    var modernTonePlacement: Boolean
+        get() = prefs.getBoolean(PREF_MODERN_TONE_PLACEMENT, false)
+        set(value) = prefs.edit { putBoolean(PREF_MODERN_TONE_PLACEMENT, value) }
+
+    var doubleSpacePeriod: Boolean
+        get() = prefs.getBoolean(PREF_DOUBLE_SPACE_PERIOD, true)
+        set(value) = prefs.edit { putBoolean(PREF_DOUBLE_SPACE_PERIOD, value) }
+
+    var symbolHints: Boolean
+        get() = prefs.getBoolean(PREF_SYMBOL_HINTS, true)
+        set(value) = prefs.edit { putBoolean(PREF_SYMBOL_HINTS, value) }
+
+    /** Calls [onChanged] on the main thread after any setting changes, until it is closed. */
+    fun observe(onChanged: () -> Unit): AutoCloseable {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> onChanged() }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        // SharedPreferences only holds the listener weakly; the returned handle keeps it alive.
+        return AutoCloseable { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
     fun snapshot(): KeyboardPreferences = KeyboardPreferences(
         themeMode = themeMode,
         keyBorders = keyBorders,
@@ -126,7 +146,10 @@ class KeyboardSettingsRepository(context: Context) {
         heightPreset = heightPreset,
         oneHandedSide = oneHandedSide,
         languageMode = languageMode,
-        toolbarOrder = toolbarOrder
+        toolbarOrder = toolbarOrder,
+        modernTonePlacement = modernTonePlacement,
+        doubleSpacePeriod = doubleSpacePeriod,
+        symbolHints = symbolHints
     )
 
     fun save(preferences: KeyboardPreferences) {
@@ -145,6 +168,9 @@ class KeyboardSettingsRepository(context: Context) {
             putString(PREF_ONE_HANDED_SIDE, preferences.oneHandedSide.name)
             putString(PREF_LANGUAGE_MODE, preferences.languageMode.name)
             putString(PREF_TOOLBAR_ORDER, preferences.toolbarOrder.joinToString(","))
+            putBoolean(PREF_MODERN_TONE_PLACEMENT, preferences.modernTonePlacement)
+            putBoolean(PREF_DOUBLE_SPACE_PERIOD, preferences.doubleSpacePeriod)
+            putBoolean(PREF_SYMBOL_HINTS, preferences.symbolHints)
         }
     }
 
@@ -174,5 +200,8 @@ class KeyboardSettingsRepository(context: Context) {
         const val PREF_ONE_HANDED_SIDE = "pref_one_handed_side"
         const val PREF_LANGUAGE_MODE = "pref_language_mode"
         const val PREF_TOOLBAR_ORDER = "pref_toolbar_order"
+        const val PREF_MODERN_TONE_PLACEMENT = "pref_modern_tone_placement"
+        const val PREF_DOUBLE_SPACE_PERIOD = "pref_double_space_period"
+        const val PREF_SYMBOL_HINTS = "pref_symbol_hints"
     }
 }

@@ -26,8 +26,16 @@ internal class KeyboardActionDispatcher(
     private val doubleTapTimeoutMillis: Long = DEFAULT_SHIFT_DOUBLE_TAP_TIMEOUT_MS,
     private val autoCorrectionUndoTracker: AutoCorrectionUndoTracker = AutoCorrectionUndoTracker(),
     private val templateInsertionUndoTracker: TemplateInsertionUndoTracker =
-        TemplateInsertionUndoTracker()
+        TemplateInsertionUndoTracker(),
+    private val cursorPosition: () -> Int = { UNKNOWN_CURSOR },
+    private val isDoubleSpacePeriodEnabled: () -> Boolean = { false }
 ) {
+    /** Uptime of the last Space that only inserted a space, for the double-space period. */
+    private var lastSpaceTime = NEVER
+
+    /** True right after a picked candidate brought its own trailing space. */
+    private var hasAutomaticSpace = false
+
     fun dispatch(
         action: KeyboardAction,
         keyboardState: KeyboardState,
@@ -57,6 +65,12 @@ internal class KeyboardActionDispatcher(
 
         var nextState = state
         var nextLastShiftTapTime = lastShiftTapTime
+        val followsAutomaticSpace = hasAutomaticSpace
+        val previousSpaceTime = lastSpaceTime
+        if (action.changesText()) {
+            hasAutomaticSpace = false
+            lastSpaceTime = NEVER
+        }
 
         if (action !is KeyboardAction.Delete && action !is KeyboardAction.ApplyAutoCorrection) {
             autoCorrectionUndoTracker.clear()
@@ -78,7 +92,11 @@ internal class KeyboardActionDispatcher(
                 }
 
                 commitTelexComposingIfEnabled()
-                inputConnectionOps.commitText(action.key)
+                if (followsAutomaticSpace && action.key in ATTACHES_TO_PREVIOUS_WORD) {
+                    inputConnectionOps.replaceBeforeCursor(1, action.key)
+                } else {
+                    inputConnectionOps.commitText(action.key)
+                }
                 if (state.surface == KeyboardSurface.ALPHABET &&
                     state.shiftMode == ShiftMode.ONE_SHOT && action.key.any(Char::isLetter)) {
                     nextState = state.copy(shiftMode = ShiftMode.LOWERCASE)
@@ -97,8 +115,19 @@ internal class KeyboardActionDispatcher(
             }
 
             KeyboardAction.Space -> {
-                commitTelexComposingIfEnabled()
-                inputConnectionOps.commitText(" ")
+                val committedWord = commitTelexComposingIfEnabled()
+                when {
+                    // The candidate already typed this space.
+                    followsAutomaticSpace -> Unit
+                    !committedWord && isDoubleSpace(previousSpaceTime) -> endSentence()
+                    else -> {
+                        inputConnectionOps.commitText(" ")
+                        lastSpaceTime = nowMillis()
+                    }
+                }
+                if (state.surface != KeyboardSurface.ALPHABET && endsWithSymbolAndSpace()) {
+                    nextState = state.copy(surface = KeyboardSurface.ALPHABET)
+                }
             }
 
             KeyboardAction.Enter -> {
@@ -128,17 +157,24 @@ internal class KeyboardActionDispatcher(
                 inputConnectionOps.restoreCursor(action.position)
             }
 
+            KeyboardAction.FinishCursorMove -> Unit
+
             is KeyboardAction.AcceptCandidate -> {
-                commitTelexComposingIfEnabled()
-                inputConnectionOps.replaceBeforeCursor(
-                    beforeUtf16Length = action.replaceBeforeUtf16,
-                    replacement = action.text
-                )
+                val replacement = action.text + " "
+                val processor = telexProcessor?.takeIf { isTelexEnabled() && it.isComposing }
+                hasAutomaticSpace = if (processor?.composingText?.length == action.replaceBeforeUtf16) {
+                    processor.replaceComposing(replacement)
+                } else {
+                    finishTelexAsShown()
+                    inputConnectionOps.replaceBeforeCursor(
+                        beforeUtf16Length = action.replaceBeforeUtf16,
+                        replacement = replacement
+                    )
+                }
             }
 
-
             is KeyboardAction.ApplyAutoCorrection -> {
-                commitTelexComposingIfEnabled()
+                finishTelexAsShown()
                 val replacement = action.corrected + action.trailingText
                 val applied = inputConnectionOps.replaceBeforeCursor(
                     beforeUtf16Length = action.original.length,
@@ -234,11 +270,59 @@ internal class KeyboardActionDispatcher(
             return false
         }
 
-        return if (TelexProcessor.isLatinLetterKey(key)) {
-            processor.inputLetter(key)
-        } else {
-            false
-        }
+        if (!TelexProcessor.isLatinLetterKey(key)) return false
+        if (!processor.isComposing) resumeWordAtCursor(processor)
+        return processor.inputLetter(key)
+    }
+
+    /** Lets Telex keys keep editing a finished word when the cursor is right behind it. */
+    private fun resumeWordAtCursor(processor: TelexProcessor) {
+        val cursor = cursorPosition()
+        if (cursor <= 0) return
+        val word = inputConnectionOps.getTextBeforeCursor(MAX_RESUMED_WORD + 1)
+            ?.takeLastWhile(Char::isLetter)
+            ?.toString()
+            .orEmpty()
+        if (word.isEmpty() || word.length > MAX_RESUMED_WORD) return
+        if (inputConnectionOps.getTextAfterCursor(1)?.firstOrNull()?.isLetter() == true) return
+        processor.resume(word, wordStart = cursor - word.length)
+    }
+
+    private fun isDoubleSpace(previousSpaceTime: Long): Boolean {
+        if (previousSpaceTime == NEVER || !isDoubleSpacePeriodEnabled()) return false
+        if (nowMillis() - previousSpaceTime !in 0..DOUBLE_SPACE_TIMEOUT_MS) return false
+        val before = inputConnectionOps.getTextBeforeCursor(2) ?: return false
+        return before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()
+    }
+
+    private fun endSentence() {
+        if (!inputConnectionOps.replaceBeforeCursor(1, ". ")) return
+        // An immediate Backspace gives the two spaces back.
+        autoCorrectionUndoTracker.record(
+            sessionId = editorSessionProvider().id,
+            original = "  ",
+            corrected = ".",
+            trailingText = " "
+        )
+    }
+
+    /** "ok! " goes back to letters, while "100 " stays for the next number. */
+    private fun endsWithSymbolAndSpace(): Boolean {
+        val before = inputConnectionOps.getTextBeforeCursor(2) ?: return false
+        return before.length == 2 && before[1] == ' ' &&
+            !before[0].isLetterOrDigit() && !before[0].isWhitespace()
+    }
+
+    /** Ends the composition with exactly the text on screen, whose length the caller relies on. */
+    private fun finishTelexAsShown() {
+        val processor = telexProcessor?.takeIf { it.isComposing } ?: return
+        processor.resetComposing()
+        inputConnectionOps.finishComposingText()
+    }
+
+    private fun KeyboardAction.changesText(): Boolean = when (this) {
+        KeyboardAction.Shift, is KeyboardAction.SwitchState -> false
+        else -> true
     }
 
     private fun commitTelexComposingIfEnabled(): Boolean {
@@ -257,5 +341,13 @@ internal class KeyboardActionDispatcher(
         }
 
         return processor.backspace()
+    }
+
+    private companion object {
+        const val UNKNOWN_CURSOR = -1
+        const val NEVER = -1L
+        const val DOUBLE_SPACE_TIMEOUT_MS = 1_100L
+        const val MAX_RESUMED_WORD = 10
+        val ATTACHES_TO_PREVIOUS_WORD = setOf(".", ",", "!", "?", ":", ";", ")", "…")
     }
 }

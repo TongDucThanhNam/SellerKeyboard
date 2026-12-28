@@ -22,7 +22,12 @@ data class KeyboardPreferences(
     val heightPreset: KeyboardHeightPreset = KeyboardHeightPreset.STANDARD,
     val oneHandedSide: OneHandedSide = OneHandedSide.OFF,
     val languageMode: KeyboardLanguageMode = KeyboardLanguageMode.VIETNAMESE_ENGLISH,
-    val toolbarOrder: List<String> = DEFAULT_TOOLBAR_ORDER
+    val toolbarOrder: List<String> = DEFAULT_TOOLBAR_ORDER,
+    /** hoà, khoẻ, thuý instead of hòa, khỏe, thúy. */
+    val modernTonePlacement: Boolean = false,
+    val doubleSpacePeriod: Boolean = true,
+    /** Small symbols on the letter keys, typed by holding the key. */
+    val symbolHints: Boolean = true
 ) {
     companion object {
         val DEFAULT_TOOLBAR_ORDER = listOf(

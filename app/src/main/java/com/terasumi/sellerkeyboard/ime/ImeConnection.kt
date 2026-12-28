@@ -14,7 +14,9 @@ interface ImeConnection {
     fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean = false
     fun getSelectedText(flags: Int): CharSequence? = null
     fun getTextBeforeCursor(length: Int, flags: Int): CharSequence? = null
+    fun getTextAfterCursor(length: Int, flags: Int): CharSequence? = null
     fun setSelection(start: Int, end: Int): Boolean = false
+    fun setComposingRegion(start: Int, end: Int): Boolean = false
     fun setComposingText(text: CharSequence, newCursorPosition: Int): Boolean
     fun finishComposingText(): Boolean
     fun performEditorAction(actionCode: Int): Boolean = false
@@ -46,6 +48,14 @@ internal class AndroidImeConnection(
 
     override fun getTextBeforeCursor(length: Int, flags: Int): CharSequence? {
         return inputConnection.getTextBeforeCursor(length, flags)
+    }
+
+    override fun getTextAfterCursor(length: Int, flags: Int): CharSequence? {
+        return inputConnection.getTextAfterCursor(length, flags)
+    }
+
+    override fun setComposingRegion(start: Int, end: Int): Boolean {
+        return inputConnection.setComposingRegion(start, end)
     }
 
     override fun setSelection(start: Int, end: Int): Boolean {

@@ -1,0 +1,207 @@
+package com.terasumi.sellerkeyboard.keyboard
+
+import android.text.TextUtils
+import com.terasumi.sellerkeyboard.ime.AutoCapitalization
+import com.terasumi.sellerkeyboard.ime.EditorCapsModeRequest
+import com.terasumi.sellerkeyboard.ime.EditorInfoPolicy
+import com.terasumi.sellerkeyboard.ime.EditorSession
+import com.terasumi.sellerkeyboard.ime.EditorTextTracker
+import com.terasumi.sellerkeyboard.ime.InputConnectionOps
+import com.terasumi.sellerkeyboard.ime.SelectionChange
+import com.terasumi.sellerkeyboard.settings.KeyboardLanguageMode
+import com.terasumi.sellerkeyboard.suggestion.AutoCorrectionDecision
+import com.terasumi.sellerkeyboard.suggestion.CandidateQuery
+import com.terasumi.sellerkeyboard.suggestion.TokenContextParser
+import com.terasumi.sellerkeyboard.vietnamese.TelexEngine
+import com.terasumi.sellerkeyboard.vietnamese.TelexProcessor
+import com.terasumi.sellerkeyboard.vietnamese.TonePlacement
+
+/** Typing options that may change while the keyboard is open. */
+internal interface TypingOptions {
+    /** The VI/EN switch on the space bar. */
+    val isVietnameseOn: Boolean
+    val tonePlacement: TonePlacement
+    val isDoubleSpacePeriodOn: Boolean
+}
+
+/** Work that follows a key press but must never delay it. */
+internal interface TypingObserver {
+    fun onTextChanged(session: EditorSession, query: CandidateQuery)
+    fun onCompositionChanged(text: String)
+    fun pendingAutoCorrection(session: EditorSession): AutoCorrectionDecision?
+}
+
+/**
+ * Everything a key press does to the editor.
+ *
+ * It belongs to the IME service rather than to a composable: a key handler captured by a
+ * composition keeps whatever session, language and shift state it was created with, and typing
+ * must not depend on when the UI last recomposed. Main thread only.
+ */
+internal class KeyboardInputController(
+    private val inputConnectionOps: InputConnectionOps,
+    private val textTracker: EditorTextTracker,
+    private val runtime: KeyboardRuntimeCoordinator,
+    private val sessionProvider: () -> EditorSession,
+    private val options: TypingOptions,
+    private val observer: TypingObserver,
+    private val isKeyboardVisible: () -> Boolean = { true },
+    nowMillis: () -> Long = System::currentTimeMillis,
+    doubleTapTimeoutMillis: Long = DEFAULT_SHIFT_DOUBLE_TAP_TIMEOUT_MS
+) {
+    private val telex = TelexProcessor(inputConnectionOps, TelexEngine { options.tonePlacement })
+    private val dispatcher = KeyboardActionDispatcher(
+        inputConnectionOps = inputConnectionOps,
+        // Feedback is given on touch-down by the key surface, not after the edit.
+        performHaptic = {},
+        telexProcessor = telex,
+        isTelexEnabled = ::isTelexActive,
+        nowMillis = nowMillis,
+        editorSessionProvider = sessionProvider,
+        doubleTapTimeoutMillis = doubleTapTimeoutMillis,
+        cursorPosition = { if (textTracker.isCursorCollapsed) textTracker.selectionEnd else -1 },
+        isDoubleSpacePeriodEnabled = { options.isDoubleSpacePeriodOn }
+    )
+    private var lastShiftTapTime = 0L
+
+    /** The word corrected by the previous key press, while Backspace can still take that back. */
+    private var correctedWord: String? = null
+
+    /** A word whose correction was taken back; correcting it again would fight the user. */
+    private var rejectedCorrection: String? = null
+
+    val composingText: String get() = telex.composingText
+
+    /** Cursor position to use as a gesture's starting point, or -1 when it is unknown. */
+    val cursorPosition: Int
+        get() = if (textTracker.isSelectionKnown) textTracker.selectionEnd else -1
+
+    fun startSession(keepSurface: Boolean) {
+        telex.resetComposing()
+        observer.onCompositionChanged("")
+        lastShiftTapTime = 0L
+        correctedWord = null
+        rejectedCorrection = null
+        val session = sessionProvider()
+        val policy = session.policy()
+        val current = runtime.state.value
+        val surface = when {
+            policy.isNumericField -> KeyboardSurface.NUMBERS
+            keepSurface -> current.surface
+            else -> KeyboardSurface.ALPHABET
+        }
+        val shift = when {
+            keepSurface && current.shiftMode == ShiftMode.CAPS_LOCK -> ShiftMode.CAPS_LOCK
+            policy.canAutoCapitalize && session.initialCapsMode != 0 -> ShiftMode.ONE_SHOT
+            else -> ShiftMode.LOWERCASE
+        }
+        runtime.update(KeyboardRuntimeState(shiftMode = shift, surface = surface))
+    }
+
+    fun perform(action: KeyboardAction) {
+        val session = sessionProvider()
+        if (action == KeyboardAction.Delete && correctedWord != null) rejectedCorrection = correctedWord
+        val effectiveAction = if (action == KeyboardAction.Space) spaceOrCorrection(session) else action
+        correctedWord = (effectiveAction as? KeyboardAction.ApplyAutoCorrection)?.original
+        val result = dispatcher.dispatchRuntime(
+            action = effectiveAction,
+            state = runtime.state.value,
+            lastShiftTapTime = lastShiftTapTime
+        )
+        lastShiftTapTime = result.lastShiftTapTime
+        observer.onCompositionChanged(telex.composingText)
+        if (!action.editsText()) {
+            runtime.update(result.state)
+            return
+        }
+        runtime.update(result.state.withAutomaticShift(session))
+        requestSuggestions(session)
+    }
+
+    /** Leaves the word being typed in the editor, before something other than a key edits it. */
+    fun finishComposing() {
+        if (!telex.isComposing) return
+        telex.commitComposing()
+        observer.onCompositionChanged("")
+    }
+
+    fun onSelectionReported(
+        oldStart: Int,
+        oldEnd: Int,
+        newStart: Int,
+        newEnd: Int,
+        hasComposingRegion: Boolean
+    ) {
+        val change = textTracker.onSelectionReported(oldStart, oldEnd, newStart, newEnd, hasComposingRegion)
+        if (change == SelectionChange.OWN_EDIT) return
+        if (telex.isComposing) {
+            // The word is no longer where Telex thinks it is. Typing on would rewrite text the
+            // user has moved away from, or bring back a message that was just sent.
+            telex.resetComposing()
+            if (hasComposingRegion) inputConnectionOps.finishComposingText()
+            observer.onCompositionChanged("")
+        }
+        // Both of these read the text around the cursor; nobody needs that while hidden.
+        if (!isKeyboardVisible()) return
+        val session = sessionProvider()
+        runtime.update(runtime.state.value.withAutomaticShift(session))
+        requestSuggestions(session)
+    }
+
+    private fun isTelexActive(): Boolean {
+        val session = sessionProvider()
+        if (!session.policy().canUseTelex) return false
+        return when (session.languageMode) {
+            KeyboardLanguageMode.VIETNAMESE -> true
+            KeyboardLanguageMode.ENGLISH -> false
+            KeyboardLanguageMode.VIETNAMESE_ENGLISH -> options.isVietnameseOn
+        }
+    }
+
+    private fun spaceOrCorrection(session: EditorSession): KeyboardAction {
+        val correction = observer.pendingAutoCorrection(session) ?: return KeyboardAction.Space
+        if (correction.original == rejectedCorrection) return KeyboardAction.Space
+        val token = TokenContextParser.parse(inputConnectionOps.getTextBeforeCursor()).currentToken
+        if (token != correction.original) return KeyboardAction.Space
+        return KeyboardAction.ApplyAutoCorrection(correction.original, correction.replacement)
+    }
+
+    private fun KeyboardRuntimeState.withAutomaticShift(session: EditorSession): KeyboardRuntimeState {
+        val policy = session.policy()
+        if (shiftMode == ShiftMode.CAPS_LOCK || !policy.canAutoCapitalize) return this
+        val modes = EditorCapsModeRequest.fromInputType(session.inputType)
+        val capitalize = when {
+            modes == 0 -> false
+            // Some editors keep reporting sentence caps until the first word is committed.
+            telex.isComposing -> modes and TextUtils.CAP_MODE_CHARACTERS != 0
+            else -> inputConnectionOps.getTextBeforeCursor()
+                ?.let { AutoCapitalization.shouldCapitalize(it, modes) }
+                ?: (inputConnectionOps.getCursorCapsMode(modes) != 0)
+        }
+        return copy(shiftMode = if (capitalize) ShiftMode.ONE_SHOT else ShiftMode.LOWERCASE)
+    }
+
+    private fun requestSuggestions(session: EditorSession) {
+        if (session.privacy.isSensitive) return
+        val context = TokenContextParser.parse(inputConnectionOps.getTextBeforeCursor())
+        observer.onTextChanged(
+            session,
+            CandidateQuery(
+                currentToken = context.currentToken,
+                previousToken = context.previousToken,
+                rawTelexToken = telex.rawSyllable.takeIf(String::isNotBlank)
+            )
+        )
+    }
+
+    private fun KeyboardAction.editsText(): Boolean = when (this) {
+        KeyboardAction.Shift,
+        is KeyboardAction.SwitchState,
+        is KeyboardAction.MoveCursorTo,
+        is KeyboardAction.PreviewDeleteBackward,
+        is KeyboardAction.RestoreCursor -> false
+        else -> true
+    }
+
+    private fun EditorSession.policy() = EditorInfoPolicy(inputType = inputType, privacy = privacy)
+}

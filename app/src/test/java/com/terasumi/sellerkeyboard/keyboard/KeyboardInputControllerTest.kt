@@ -1,0 +1,367 @@
+package com.terasumi.sellerkeyboard.keyboard
+
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import com.terasumi.sellerkeyboard.ime.EditorSession
+import com.terasumi.sellerkeyboard.ime.EditorSessionRequest
+import com.terasumi.sellerkeyboard.ime.EditorSessionResolver
+import com.terasumi.sellerkeyboard.ime.EditorTextTracker
+import com.terasumi.sellerkeyboard.ime.FakeEditor
+import com.terasumi.sellerkeyboard.ime.InputConnectionOps
+import com.terasumi.sellerkeyboard.ime.TrackedImeConnection
+import com.terasumi.sellerkeyboard.settings.KeyboardLanguageMode
+import com.terasumi.sellerkeyboard.suggestion.AutoCorrectionDecision
+import com.terasumi.sellerkeyboard.suggestion.CandidateQuery
+import com.terasumi.sellerkeyboard.vietnamese.TonePlacement
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+class KeyboardInputControllerTest {
+    @Test
+    fun typing_composesTelexAndCapitalizesOnlyTheFirstLetter() {
+        val field = Field()
+        field.start()
+
+        assertEquals(ShiftMode.ONE_SHOT, field.shift)
+        field.type("Xin chafo ddawjt hafng")
+
+        assertEquals("Xin chào đặt hàng", field.text)
+        assertEquals(ShiftMode.LOWERCASE, field.shift)
+    }
+
+    @Test
+    fun sentenceEnd_armsShiftAgain() {
+        val field = Field()
+        field.start()
+
+        field.type("Ok. ")
+
+        assertEquals(ShiftMode.ONE_SHOT, field.shift)
+        field.tap(KeyboardAction.Delete)
+        assertEquals(ShiftMode.LOWERCASE, field.shift)
+    }
+
+    @Test
+    fun capsLock_survivesTypingAndSpaces() {
+        val field = Field()
+        field.start()
+        field.tap(KeyboardAction.Shift)
+        field.tap(KeyboardAction.Shift)
+        field.tap(KeyboardAction.Shift)
+
+        assertEquals(ShiftMode.CAPS_LOCK, field.shift)
+        field.type("SALE SOOCS")
+
+        assertEquals("SALE SỐC", field.text)
+        assertEquals(ShiftMode.CAPS_LOCK, field.shift)
+    }
+
+    @Test
+    fun sendButtonInTheApp_doesNotBringTheOldWordBack() {
+        val field = Field()
+        field.start()
+        field.type("Cos ship")
+
+        field.editor.replaceAll("")
+        field.deliverReports()
+        field.type("a")
+
+        assertEquals("a", field.text)
+        assertEquals("a", field.controller.composingText)
+    }
+
+    @Test
+    fun movingTheCursorAway_leavesTheWordWhereItWas() {
+        val field = Field("hello ")
+        field.start()
+        field.type("vieejt")
+
+        field.editor.moveCursor(0)
+        field.deliverReports()
+        field.type("x")
+
+        assertEquals("xhello việt", field.text)
+    }
+
+    @Test
+    fun returningBehindAWord_letsTelexKeysKeepEditingIt() {
+        val field = Field("mua viet nam")
+        field.start()
+
+        field.editor.moveCursor("mua viet".length)
+        field.deliverReports()
+        field.type("ej")
+
+        assertEquals("mua việt nam", field.text)
+    }
+
+    @Test
+    fun cursorInsideAWord_insertsPlainLetters() {
+        val field = Field("shoping")
+        field.start()
+
+        field.editor.moveCursor("shop".length)
+        field.deliverReports()
+        field.type("p")
+
+        assertEquals("shopping", field.text)
+    }
+
+    @Test
+    fun belatedReportsOfFastTyping_neverBreakTheWord() {
+        val random = Random(7)
+        repeat(300) { round ->
+            val field = Field()
+            field.start()
+            val keys = "Shop owi casi nafy bao nhieeu tieefn vaayj, ship veef quaanj bayr nhes "
+            keys.forEach { key ->
+                field.typeWithoutReports(key)
+                repeat(random.nextInt(3)) { field.deliverOneReport() }
+            }
+            field.deliverReports()
+            assertEquals(
+                "round $round",
+                "Shop ơi cái này bao nhiêu tiền vậy, ship về quận bảy nhé ",
+                field.text
+            )
+        }
+    }
+
+    @Test
+    fun typing_rarelyReadsFromTheApp() {
+        val field = Field()
+        field.start()
+        field.type("Xin")
+        val readsBefore = field.editor.readCount
+
+        field.type(" chafo shop, cho minhf hoir gias ")
+
+        assertEquals(readsBefore, field.editor.readCount)
+    }
+
+    @Test
+    fun doubleSpace_endsTheSentenceAndBackspaceTakesItBack() {
+        val field = Field()
+        field.start()
+
+        field.type("Ok  ")
+        assertEquals("Ok. ", field.text)
+        assertEquals(ShiftMode.ONE_SHOT, field.shift)
+
+        field.tap(KeyboardAction.Delete)
+        assertEquals("Ok  ", field.text)
+    }
+
+    @Test
+    fun slowSpaces_stayTwoSpaces() {
+        val field = Field()
+        field.start()
+        field.type("Ok ")
+        field.now += 2_000
+        field.type(" ")
+
+        assertEquals("Ok  ", field.text)
+    }
+
+    @Test
+    fun acceptedCandidate_bringsASpaceThatPunctuationSwallows() {
+        val field = Field()
+        field.start()
+        field.type("cam")
+
+        field.tap(KeyboardAction.AcceptCandidate("cảm", replaceBeforeUtf16 = 3))
+        assertEquals("cảm ", field.text)
+        field.type(",")
+
+        assertEquals("cảm,", field.text)
+    }
+
+    @Test
+    fun acceptedCandidate_followedBySpaceKey_keepsOneSpace() {
+        val field = Field()
+        field.start()
+        field.type("cam")
+        field.tap(KeyboardAction.AcceptCandidate("cảm", replaceBeforeUtf16 = 3))
+        field.type(" own")
+
+        assertEquals("cảm ơn", field.text)
+    }
+
+    @Test
+    fun turningVietnameseOff_keepsTheWordAndTypesPlainLetters() {
+        val field = Field()
+        field.start()
+        field.type("casi")
+
+        field.controller.finishComposing()
+        field.isVietnameseOn = false
+        field.type(" boots")
+
+        assertEquals("cái boots", field.text)
+    }
+
+    @Test
+    fun enterOnASendField_commitsTheWordThenSends() {
+        val field = Field(action = EditorInfo.IME_ACTION_SEND)
+        field.start()
+        field.type("Vaang")
+
+        field.tap(KeyboardAction.Enter)
+
+        assertEquals("Vâng", field.text)
+        assertEquals("", field.editor.composing)
+        assertEquals(EditorInfo.IME_ACTION_SEND, field.editor.performedAction)
+    }
+
+    @Test
+    fun passwordField_isTypedLiterallyWithoutSuggestions() {
+        val field = Field(
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        )
+        field.start()
+        field.type("aas")
+
+        assertEquals("aas", field.text)
+        assertTrue(field.queries.isEmpty())
+    }
+
+    @Test
+    fun numberField_opensOnDigits() {
+        val field = Field(inputType = InputType.TYPE_CLASS_NUMBER)
+        field.start()
+
+        assertEquals(KeyboardSurface.NUMBERS, field.runtime.state.value.surface)
+    }
+
+    @Test
+    fun symbolThenSpace_returnsToLetters_butANumberDoesNot() {
+        val field = Field("a")
+        field.start()
+        field.tap(KeyboardAction.SwitchState(KeyboardState.NUMBERS))
+        field.type("5 ")
+        assertEquals(KeyboardSurface.NUMBERS, field.runtime.state.value.surface)
+
+        field.type("! ")
+        assertEquals(KeyboardSurface.ALPHABET, field.runtime.state.value.surface)
+    }
+
+    @Test
+    fun autoCorrection_takenBackWithBackspace_isNotAppliedAgain() {
+        val field = Field()
+        field.start()
+        field.isVietnameseOn = false
+        field.type("shipipng")
+        field.correction = AutoCorrectionDecision("shipipng", "shipping", 0.9)
+
+        field.type(" ")
+        assertEquals("shipping ", field.text)
+
+        field.tap(KeyboardAction.Delete)
+        assertEquals("shipipng", field.text)
+
+        field.type(" ")
+        assertEquals("shipipng ", field.text)
+    }
+
+    @Test
+    fun suggestionQuery_describesTheTextAroundTheCursor() {
+        val field = Field()
+        field.start()
+        field.type("Cảm ow")
+
+        assertEquals("ơ", field.queries.last().currentToken)
+        assertEquals("Cảm", field.queries.last().previousToken)
+    }
+
+    /** One text field with the whole input path attached, minus the views. */
+    private class Field(
+        initial: String = "",
+        inputType: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+            InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+        action: Int = EditorInfo.IME_ACTION_NONE
+    ) : TypingOptions, TypingObserver {
+        val editor = FakeEditor(initial)
+        val runtime = KeyboardRuntimeCoordinator()
+        val queries = mutableListOf<CandidateQuery>()
+        var correction: AutoCorrectionDecision? = null
+        var now = 1_000L
+        override var isVietnameseOn = true
+        override val tonePlacement = TonePlacement.CLASSIC
+        override val isDoubleSpacePeriodOn = true
+
+        private val tracker = EditorTextTracker()
+        private val connection = TrackedImeConnection(editor, tracker)
+        private val session = EditorSessionResolver.resolve(
+            EditorSessionRequest(
+                id = 1,
+                inputType = inputType,
+                imeOptions = action,
+                initialCapsMode = if (initial.isEmpty()) 1 else 0,
+                selectionStart = initial.length,
+                selectionEnd = initial.length,
+                languageMode = KeyboardLanguageMode.VIETNAMESE_ENGLISH
+            )
+        )
+        val controller = KeyboardInputController(
+            inputConnectionOps = InputConnectionOps { connection },
+            textTracker = tracker,
+            runtime = runtime,
+            sessionProvider = { session },
+            options = this,
+            observer = this,
+            nowMillis = { now }
+        )
+
+        val text: String get() = editor.text
+        val shift: ShiftMode get() = runtime.state.value.shiftMode
+
+        fun start() {
+            tracker.start(editor.selectionStart, editor.selectionEnd)
+            controller.startSession(keepSurface = false)
+        }
+
+        fun tap(action: KeyboardAction) {
+            now += 40
+            controller.perform(action)
+            deliverReports()
+        }
+
+        fun type(keys: String) = keys.forEach { key ->
+            typeWithoutReports(key)
+            deliverReports()
+        }
+
+        fun typeWithoutReports(key: Char) {
+            now += 40
+            controller.perform(
+                if (key == ' ') KeyboardAction.Space else KeyboardAction.KeyPress(key.toString())
+            )
+        }
+
+        fun deliverReports() {
+            while (deliverOneReport()) Unit
+        }
+
+        fun deliverOneReport(): Boolean {
+            val report = editor.reports.removeFirstOrNull() ?: return false
+            controller.onSelectionReported(
+                report.oldStart,
+                report.oldEnd,
+                report.newStart,
+                report.newEnd,
+                report.hasComposingRegion
+            )
+            return true
+        }
+
+        override fun onTextChanged(session: EditorSession, query: CandidateQuery) {
+            queries += query
+        }
+
+        override fun onCompositionChanged(text: String) = Unit
+
+        override fun pendingAutoCorrection(session: EditorSession) = correction
+    }
+}

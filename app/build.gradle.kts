@@ -82,6 +82,9 @@ android {
         }
         getByName("test").resources.srcDir(rootProject.file("benchmark-fixtures"))
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -139,6 +142,10 @@ dependencies {
 //    implementation("com.google.firebase:firebase-firestore:25.0.0")
 //    implementation("com.google.firebase:firebase-storage:21.0.0")
     testImplementation("junit:junit:4.13.2")
+    // Renders and touches the real Compose keyboard on the JVM, without a device.
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("org.robolectric:robolectric:4.16")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:rules:1.7.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")

@@ -382,15 +382,14 @@ class KeyboardActionDispatcherTest {
             telexProcessor = processor,
             isTelexEnabled = { true }
         )
-        "aws".forEach { char ->
+        "naws".forEach { char ->
             dispatcher.dispatch(KeyboardAction.KeyPress(char.toString()), KeyboardState.NOCAPS, 0L)
         }
 
         dispatcher.dispatch(KeyboardAction.Delete, KeyboardState.NOCAPS, 0L)
 
-        assertEquals("aw", processor.rawSyllable)
-        assertEquals("ă", processor.composingText)
-        assertEquals("compose:ă:1", fake.calls.last())
+        assertEquals("n", processor.composingText)
+        assertEquals("compose:n:1", fake.calls.last())
     }
 
     @Test

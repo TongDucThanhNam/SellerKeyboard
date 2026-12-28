@@ -12,6 +12,9 @@ sealed class KeyboardAction {
         val cursorPosition: Int
     ) : KeyboardAction()
     data class RestoreCursor(val position: Int) : KeyboardAction()
+
+    /** The space-bar cursor drag ended; shift and suggestions should match the new position. */
+    object FinishCursorMove : KeyboardAction()
     data class AcceptCandidate(
         val text: String,
         val replaceBeforeUtf16: Int

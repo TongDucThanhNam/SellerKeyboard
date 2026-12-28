@@ -55,6 +55,11 @@ class InputConnectionOps(
         return connectionProvider()?.setComposingText(text, newCursorPosition) ?: false
     }
 
+    fun setComposingRegion(start: Int, end: Int): Boolean {
+        if (start < 0 || end <= start) return false
+        return connectionProvider()?.setComposingRegion(start, end) ?: false
+    }
+
     fun finishComposingText(): Boolean {
         return connectionProvider()?.finishComposingText() ?: false
     }
@@ -94,6 +99,11 @@ class InputConnectionOps(
     fun getTextBeforeCursor(maxUtf16Length: Int = 128): CharSequence? {
         if (maxUtf16Length <= 0) return null
         return connectionProvider()?.getTextBeforeCursor(maxUtf16Length, 0)
+    }
+
+    fun getTextAfterCursor(maxUtf16Length: Int): CharSequence? {
+        if (maxUtf16Length <= 0) return null
+        return connectionProvider()?.getTextAfterCursor(maxUtf16Length, 0)
     }
 
     fun getSelectedText(): CharSequence? = connectionProvider()?.getSelectedText(0)
@@ -171,9 +181,19 @@ class InputConnectionOps(
         private const val GRAPHEME_LOOKBEHIND_UTF16 = 64
         private const val DELETE_PREVIEW_LOOKBEHIND_UTF16 = 256
 
-        fun fromInputConnection(provider: () -> InputConnection?): InputConnectionOps {
+        fun fromInputConnection(
+            tracker: EditorTextTracker = EditorTextTracker(),
+            provider: () -> InputConnection?
+        ): InputConnectionOps {
+            var current: InputConnection? = null
+            var tracked: ImeConnection? = null
             return InputConnectionOps {
-                provider()?.let(::AndroidImeConnection)
+                val connection = provider()
+                if (connection !== current) {
+                    current = connection
+                    tracked = connection?.let { TrackedImeConnection(AndroidImeConnection(it), tracker) }
+                }
+                tracked
             }
         }
 
