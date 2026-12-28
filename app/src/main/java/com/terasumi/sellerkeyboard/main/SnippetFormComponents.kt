@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -148,13 +147,13 @@ fun SnippetEditorCard(
 
     ElevatedCard(
         colors = CardDefaults.elevatedCardColors(
-            containerColor = colorScheme.surface
+            containerColor = colorScheme.surfaceContainer
         ),
         shape = RoundedCornerShape(8.dp),
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 560.dp),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier

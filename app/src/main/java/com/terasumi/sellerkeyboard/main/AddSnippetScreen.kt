@@ -90,7 +90,6 @@ fun AddSnippetScreen(
 
     val addSnippet = stringResource(R.string.add_snippet)
     val save = stringResource(R.string.save)
-    val savedSuccessfully = stringResource(R.string.snippet_saved)
     val formInvalid = stringResource(R.string.snippet_form_invalid)
     val saveError = stringResource(R.string.snippet_save_error)
     val imageRemoved = stringResource(R.string.image_removed)
@@ -154,7 +153,6 @@ fun AddSnippetScreen(
                     }
                     if (saved) {
                         isSaving = false
-                        snackbarHostState.showSnackbar(savedSuccessfully)
                         navController.popBackStack("main", inclusive = false)
                     }
                 } catch (e: Exception) {

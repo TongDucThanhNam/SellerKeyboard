@@ -84,7 +84,6 @@ fun EditSnippetScreen(navController: NavHostController, snippetId: Int) {
 
     val editSnippet = stringResource(R.string.edit_snippet)
     val save = stringResource(R.string.save)
-    val updatedSuccessfully = stringResource(R.string.snippet_updated)
     val formInvalid = stringResource(R.string.snippet_form_invalid)
     val updateError = stringResource(R.string.snippet_update_error)
     val imageRemoved = stringResource(R.string.image_removed)
@@ -177,7 +176,6 @@ fun EditSnippetScreen(navController: NavHostController, snippetId: Int) {
                         )
                     }
                     isSaving = false
-                    snackbarHostState.showSnackbar(updatedSuccessfully)
                     navController.popBackStack()
                 } catch (e: Exception) {
                     isSaving = false

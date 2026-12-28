@@ -1,7 +1,6 @@
 package com.terasumi.sellerkeyboard.keyboard
 
 import android.content.Context
-import android.content.Intent
 import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -109,7 +108,7 @@ internal class PreviewKeyboardHost(private val context: Context) : KeyboardHost 
 internal fun Context.openKeyboardSettings() {
     runCatching {
         startActivity(
-            Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            HomeActivity.keyboardSettingsIntent(this)
         )
     }
 }

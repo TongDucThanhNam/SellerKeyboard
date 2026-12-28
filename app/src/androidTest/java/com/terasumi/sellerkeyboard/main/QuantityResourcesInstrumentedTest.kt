@@ -32,7 +32,7 @@ class QuantityResourcesInstrumentedTest {
     fun vietnameseQuantities_keepCountsAndDiacritics() {
         val resources = resourcesFor("vi")
         for (count in 0..2) {
-            assertEquals("$count đoạn", resources.getQuantityString(R.plurals.snippet_total_count, count, count))
+            assertEquals("$count mẫu", resources.getQuantityString(R.plurals.snippet_total_count, count, count))
             assertEquals("$count ảnh", resources.getQuantityString(R.plurals.snippet_images_count, count, count))
             assertEquals("Đã chọn $count ảnh", resources.getQuantityString(R.plurals.snippet_images_selected, count, count))
             val inserted = resources.getQuantityString(R.plurals.cloud_restore_insert_count, count, count)

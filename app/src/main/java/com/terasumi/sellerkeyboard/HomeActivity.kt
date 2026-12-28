@@ -26,9 +26,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.terasumi.sellerkeyboard.main.AddSnippetScreen
+import com.terasumi.sellerkeyboard.main.AppProfilesScreen
 import com.terasumi.sellerkeyboard.main.BoardingScreen
 import com.terasumi.sellerkeyboard.main.EditSnippetScreen
 import com.terasumi.sellerkeyboard.main.HomeScreen
+import com.terasumi.sellerkeyboard.main.KeyboardSettingsScreen
+import com.terasumi.sellerkeyboard.main.ProductsScreen
+import com.terasumi.sellerkeyboard.main.ReplyPackScreen
+import com.terasumi.sellerkeyboard.main.ReplyTemplatesScreen
 import com.terasumi.sellerkeyboard.service.SellerKeyboard
 import com.terasumi.sellerkeyboard.ui.theme.SellerKeyboardTheme
 import androidx.core.content.ContextCompat
@@ -36,7 +41,7 @@ import androidx.core.content.ContextCompat
 class HomeActivity : ComponentActivity() {
     private val isSellerKeyboardEnabledState = mutableStateOf(false)
     private val showVoicePermissionDisclosure = mutableStateOf(false)
-
+    private val opensSettings = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,7 +50,11 @@ class HomeActivity : ComponentActivity() {
             enableEdgeToEdge() // Enable edge-to-edge display
             setContent {
                 SellerKeyboardTheme {
-                    MainScreen(isSellerKeyboardEnabledState.value)
+                    MainScreen(
+                        isSellerKeyboardEnabled = isSellerKeyboardEnabledState.value,
+                        opensSettings = opensSettings.value,
+                        onSettingsOpened = { opensSettings.value = false }
+                    )
                     if (showVoicePermissionDisclosure.value) {
                         VoicePermissionDisclosure(
                             onContinue = {
@@ -61,6 +70,7 @@ class HomeActivity : ComponentActivity() {
                 }
             }
             handleRecordAudioPermissionIntent(intent)
+            if (savedInstanceState == null) handleSettingsIntent(intent)
         } catch (_: Exception) {
             // Keep startup failure text-free; the companion screen can be reopened safely.
         }
@@ -70,6 +80,11 @@ class HomeActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleRecordAudioPermissionIntent(intent)
+        handleSettingsIntent(intent)
+    }
+
+    private fun handleSettingsIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true) opensSettings.value = true
     }
 
     override fun onResume() {
@@ -100,7 +115,14 @@ class HomeActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_REQUEST_RECORD_AUDIO_PERMISSION =
             "com.terasumi.sellerkeyboard.extra.REQUEST_RECORD_AUDIO_PERMISSION"
+        private const val EXTRA_OPEN_SETTINGS = "com.terasumi.sellerkeyboard.extra.OPEN_SETTINGS"
         private const val REQUEST_RECORD_AUDIO_PERMISSION = 1001
+
+        /** Opens the keyboard settings, from outside the app. */
+        fun keyboardSettingsIntent(context: Context): Intent =
+            Intent(context, HomeActivity::class.java)
+                .putExtra(EXTRA_OPEN_SETTINGS, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
         fun recordAudioPermissionIntent(context: Context): Intent {
             return Intent(context, HomeActivity::class.java).apply {
@@ -136,51 +158,73 @@ private fun VoicePermissionDisclosure(
     )
 }
 
+internal object AppRoute {
+    const val BOARDING = "boarding"
+    const val HOME = "main"
+    const val SETTINGS = "settings"
+    const val PRODUCTS = "products"
+    const val TEMPLATES = "templates"
+    const val PROFILES = "profiles"
+    const val REPLY_PACKS = "replyPacks"
+    const val ADD_SNIPPET = "addSnippet"
+    const val EDIT_SNIPPET = "editSnippet/{snippetId}"
+
+    fun editSnippet(id: Int) = "editSnippet/$id"
+}
+
 @Composable
 fun MainScreen(
     isSellerKeyboardEnabled: Boolean,
-    navigationViewModel: NavigationViewModel = viewModel()
+    navigationViewModel: NavigationViewModel = viewModel(),
+    opensSettings: Boolean = false,
+    onSettingsOpened: () -> Unit = {}
 ) {
-    val navController = rememberNavController() // Create a navController
-//    val context = LocalContext.current
-    val startDestination = if (isSellerKeyboardEnabled) "main" else "boarding"
+    val navController = rememberNavController()
+    val startDestination = if (isSellerKeyboardEnabled) AppRoute.HOME else AppRoute.BOARDING
+    val goBack: () -> Unit = { navController.popBackStack() }
 
     LaunchedEffect(isSellerKeyboardEnabled) {
         val currentRoute = navController.currentDestination?.route
         when {
-            isSellerKeyboardEnabled && currentRoute == "boarding" -> {
-                navController.navigate("main") {
-                    popUpTo("boarding") { inclusive = true }
+            isSellerKeyboardEnabled && currentRoute == AppRoute.BOARDING -> {
+                navController.navigate(AppRoute.HOME) {
+                    popUpTo(AppRoute.BOARDING) { inclusive = true }
                 }
             }
 
-            !isSellerKeyboardEnabled && currentRoute == "main" -> {
-                navController.navigate("boarding") {
-                    popUpTo("main") { inclusive = true }
+            !isSellerKeyboardEnabled && currentRoute == AppRoute.HOME -> {
+                navController.navigate(AppRoute.BOARDING) {
+                    popUpTo(AppRoute.HOME) { inclusive = true }
                 }
             }
         }
     }
 
+    LaunchedEffect(opensSettings) {
+        if (opensSettings) {
+            navController.navigate(AppRoute.SETTINGS) { launchSingleTop = true }
+            onSettingsOpened()
+        }
+    }
+
     NavHost(navController = navController, startDestination = startDestination) {
-        composable("addSnippet") {
-            AddSnippetScreen(
-                navController = navController,
-                navigationViewModel = navigationViewModel
-            )
+        composable(AppRoute.BOARDING) { BoardingScreen() }
+        composable(AppRoute.HOME) { HomeScreen(navController = navController) }
+        composable(AppRoute.SETTINGS) { KeyboardSettingsScreen(onBack = goBack) }
+        composable(AppRoute.PRODUCTS) { ProductsScreen(onBack = goBack) }
+        composable(AppRoute.TEMPLATES) { ReplyTemplatesScreen(onBack = goBack) }
+        composable(AppRoute.PROFILES) { AppProfilesScreen(onBack = goBack) }
+        composable(AppRoute.REPLY_PACKS) { ReplyPackScreen(onBack = goBack) }
+        composable(AppRoute.ADD_SNIPPET) {
+            AddSnippetScreen(navController = navController, navigationViewModel = navigationViewModel)
         }
         composable(
-            "editSnippet/{snippetId}",
+            AppRoute.EDIT_SNIPPET,
             arguments = listOf(navArgument("snippetId") { type = NavType.IntType })
-        ) { backStackEntry ->
-            val snippetId = backStackEntry.arguments?.getInt("snippetId")
-            EditSnippetScreen(navController = navController, snippetId = snippetId!!)
-        }
-        composable("boarding") {
-            BoardingScreen()
-        }
-        composable("main") {
-            HomeScreen(navController = navController)
+        ) { entry ->
+            entry.arguments?.getInt("snippetId")?.let { id ->
+                EditSnippetScreen(navController = navController, snippetId = id)
+            }
         }
     }
 }

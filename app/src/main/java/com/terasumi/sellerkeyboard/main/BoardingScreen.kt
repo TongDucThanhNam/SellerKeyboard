@@ -165,9 +165,9 @@ fun FirstBoardingPage() {
                     .widthIn(max = 560.dp),
                 shape = RoundedCornerShape(8.dp),
                 colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
                 ),
-                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
+                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp)
             ) {
                 Column(
                     modifier = Modifier

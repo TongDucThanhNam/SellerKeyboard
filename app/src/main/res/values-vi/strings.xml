@@ -5,13 +5,12 @@
     <string name="welcome_message">"Chào mừng bạn đến với Eragear Keyboard Copilot (trước đây là Seller Keyboard)!"</string>
     <string name="enable_keyboard_prompt">"Trước tiên bạn phải bật bàn phím Eragear Keyboard Copilot để sử dụng ứng dụng."</string>
     <!--HomePage-->
-    <string name="homepage">Trang chủ</string>
 
     <!-- Add Snippet -->
-    <string name="add_snippet">Thêm Snippet</string>
+    <string name="add_snippet">Thêm mẫu</string>
 
     <!-- Edit Snippet -->
-    <string name="edit_snippet">Sửa Snippet</string>
+    <string name="edit_snippet">Sửa mẫu</string>
 
     <!-- Form -->
     <string name="enter_label">Nhập nhãn</string>
@@ -19,17 +18,13 @@
     <string name="save">Lưu</string>
 
     <!-- Menu -->
-    <string name="enable_keyboard">Bật/tắt bàn phím</string>
-    <string name="change_keyboard">Thay đổi bàn phím</string>
-    <string name="enable_key_vibration">Bật rung khi nhấn phím</string>
-    <string name="disable_key_vibration">Tắt rung khi nhấn phím</string>
     <string name="voice">Nhập giọng nói</string>
     <string name="voice_cancel">Hủy nhập giọng nói</string>
     <string name="vietnamese_input">Gõ tiếng Việt</string>
 
     <!-- Keyboard content -->
 
-    <string name="snippet_list">Snippets</string>
+    <string name="snippet_list">Mẫu trả lời</string>
     <string name="calculator">Máy tính</string>
     <string name="emoji">Biểu tượng cảm xúc</string>
     <string name="translate">Dịch</string>
@@ -44,39 +39,30 @@
 
     <string name="keyboard">Bàn phím</string>
     <string name="title_activity_home">Eragear Keyboard Copilot</string>
-    <string name="switch_to_seller_keyboard">Chuyển sang Eragear Keyboard Copilot</string>
     <string name="settings">Cài đặt</string>
-    <string name="switch_keyboard_hint">Mở danh sách bàn phím để dùng nhanh các snippet đã lưu.</string>
-    <string name="open_keyboard_picker">Mở chọn bàn phím</string>
     <plurals name="snippet_total_count">
-        <item quantity="other">%1$d đoạn</item>
+        <item quantity="other">%1$d mẫu</item>
     </plurals>
-    <string name="snippet_swipe_hint">Vuốt thẻ để xoá</string>
-    <string name="empty_snippet_title">Chưa có snippet nào</string>
-    <string name="empty_snippet_description">Tạo snippet đầu tiên để phản hồi khách nhanh và nhất quán hơn.</string>
-    <string name="snippet_untitled">Snippet chưa có tiêu đề</string>
+    <string name="empty_snippet_title">Chưa có mẫu trả lời nào</string>
+    <string name="empty_snippet_description">Tạo mẫu trả lời đầu tiên để phản hồi khách nhanh và nhất quán hơn.</string>
+    <string name="snippet_untitled">Mẫu chưa có tiêu đề</string>
     <string name="snippet_content_empty">Chưa có nội dung.</string>
     <plurals name="snippet_images_count">
         <item quantity="other">%1$d ảnh</item>
     </plurals>
-    <string name="snippet_no_image">Chưa đính kèm ảnh</string>
-    <string name="snippet_image">Ảnh của snippet</string>
-    <string name="swipe_release_delete">Thả tay để xoá</string>
-    <string name="delete_snippet">Xoá snippet</string>
-    <string name="tap_to_edit">Nhấn để sửa</string>
+    <string name="snippet_image">Ảnh của mẫu trả lời</string>
+    <string name="delete_snippet">Xoá mẫu trả lời</string>
     <string name="back">Quay lại</string>
-    <string name="snippet_saved">Đã lưu snippet</string>
-    <string name="snippet_updated">Đã cập nhật snippet</string>
-    <string name="snippet_form_invalid">Nhập nhãn và nội dung để lưu snippet này.</string>
-    <string name="snippet_save_error">Không thể lưu snippet</string>
-    <string name="snippet_update_error">Không thể cập nhật snippet</string>
-    <string name="snippet_form_section_title">Thông tin snippet</string>
+    <string name="snippet_form_invalid">Nhập nhãn và nội dung để lưu mẫu trả lời này.</string>
+    <string name="snippet_save_error">Không thể lưu mẫu trả lời</string>
+    <string name="snippet_update_error">Không thể cập nhật mẫu trả lời</string>
+    <string name="snippet_form_section_title">Thông tin mẫu trả lời</string>
     <string name="snippet_form_section_description">Giữ nhãn ngắn gọn và nhập đúng nội dung bạn muốn dùng lại.</string>
     <string name="snippet_title_placeholder">Xác nhận đơn hàng</string>
     <string name="snippet_content_placeholder">Nhập nội dung phản hồi bạn muốn gửi cho khách.</string>
     <string name="title_required">Cần nhập nhãn</string>
     <string name="content_required">Cần nhập nội dung</string>
-    <string name="title_helper">Hiển thị trong danh sách snippet trên bàn phím</string>
+    <string name="title_helper">Hiển thị trong danh sách mẫu trả lời trên bàn phím</string>
     <string name="content_helper">Được lưu làm nội dung phản hồi dùng lại</string>
     <string name="clear_title">Xoá nhãn</string>
     <string name="clear_content">Xoá nội dung</string>
@@ -97,8 +83,8 @@
     <string name="onboarding_step_enable_title">Bật bàn phím</string>
     <string name="onboarding_step_enable_description">Bật Eragear Keyboard Copilot trong phần cài đặt bàn phím của Android.</string>
     <string name="onboarding_step_switch_title">Chuyển bàn phím khi trả lời</string>
-    <string name="onboarding_step_switch_description">Chọn Eragear Keyboard Copilot từ trình chọn bàn phím khi cần dùng snippet.</string>
-    <string name="onboarding_step_snippets_title">Tạo snippet đầu tiên</string>
+    <string name="onboarding_step_switch_description">Chọn Eragear Keyboard Copilot từ trình chọn bàn phím khi cần dùng mẫu trả lời.</string>
+    <string name="onboarding_step_snippets_title">Tạo mẫu trả lời đầu tiên</string>
     <string name="onboarding_step_snippets_description">Lưu các câu trả lời thường dùng và ảnh đi kèm để phản hồi khách nhanh hơn.</string>
 
     <string name="cloud_backup_title">Sao l&#432;u cloud</string>
@@ -264,4 +250,158 @@
     <string name="formula_product_cost">Giá vốn hàng</string>
     <string name="formula_fee_amount">Phí sàn</string>
     <string name="formula_shipping_cost">Phí ship</string>
+
+    <!-- App screens -->
+    <string name="add">Thêm</string>
+    <string name="delete">Xoá</string>
+    <string name="delete_named">Xoá %1$s</string>
+    <string name="more_for">Tuỳ chọn cho %1$s</string>
+    <string name="home_try">Gõ thử ở đây</string>
+    <string name="home_try_telex">Ví dụ: tieengs Vieetj thành tiếng Việt.</string>
+    <string name="home_other_keyboard">Bạn đang dùng một bàn phím khác.</string>
+    <string name="home_use_keyboard">Chuyển sang bàn phím này</string>
+    <string name="snippet_deleted">Đã xoá mẫu trả lời</string>
+    <string name="settings_summary">Cách gõ, giao diện, âm thanh, thanh công cụ</string>
+    <string name="settings_try">Gõ thử để xem thay đổi</string>
+    <string name="settings_typing">Cách gõ</string>
+    <string name="settings_language">Ngôn ngữ</string>
+    <string name="language_both">Cả hai</string>
+    <string name="language_vietnamese">Tiếng Việt</string>
+    <string name="language_english">Tiếng Anh</string>
+    <string name="settings_modern_tone">Bỏ dấu kiểu mới</string>
+    <string name="settings_modern_tone_summary">hoà, khoẻ, thuý thay vì hòa, khỏe, thúy</string>
+    <string name="settings_double_space">Hai dấu cách thành dấu chấm</string>
+    <string name="settings_double_space_summary">Nhấn phím cách hai lần sau một từ</string>
+    <string name="settings_look">Giao diện</string>
+    <string name="settings_theme">Màu nền</string>
+    <string name="theme_system">Theo máy</string>
+    <string name="theme_light">Sáng</string>
+    <string name="theme_dark">Tối</string>
+    <string name="settings_height">Chiều cao</string>
+    <string name="height_compact">Thấp</string>
+    <string name="height_standard">Vừa</string>
+    <string name="height_tall">Cao</string>
+    <string name="settings_one_handed">Gõ một tay</string>
+    <string name="one_handed_off">Tắt</string>
+    <string name="one_handed_left">Trái</string>
+    <string name="one_handed_right">Phải</string>
+    <string name="settings_number_row">Hàng phím số</string>
+    <string name="settings_symbol_hints">Ký hiệu trên phím chữ</string>
+    <string name="settings_symbol_hints_summary">Giữ phím để gõ ký hiệu</string>
+    <string name="settings_key_borders">Viền phím</string>
+    <string name="settings_high_contrast">Tương phản cao</string>
+    <string name="settings_feedback">Phản hồi khi nhấn</string>
+    <string name="settings_popup">Hiện chữ phía trên phím khi nhấn</string>
+    <string name="settings_haptic">Rung</string>
+    <string name="settings_haptic_strength">Độ mạnh của rung</string>
+    <string name="settings_sound">Âm thanh</string>
+    <string name="settings_sound_volume">Âm lượng</string>
+    <string name="settings_suggestions">Gợi ý từ</string>
+    <string name="settings_learning">Dùng từ của tôi</string>
+    <string name="settings_learning_summary">Từ của bạn chỉ lưu trên máy này</string>
+    <string name="settings_words_add">Thêm từ</string>
+    <string name="settings_words_remove">Xoá %1$s</string>
+    <string name="settings_words_clear">Xoá hết từ của tôi</string>
+    <string name="settings_words_clear_title">Xoá hết từ của bạn?</string>
+    <string name="settings_words_clear_message">Bạn không thể hoàn tác việc này.</string>
+    <string name="settings_clipboard_history">Lưu nội dung đã sao chép</string>
+    <string name="settings_clipboard_history_summary">Bỏ qua mã OTP, số thẻ và tin có nhắc đến mật khẩu</string>
+    <string name="settings_clipboard_delete">Tự xoá sau</string>
+    <string name="settings_never">Không</string>
+    <string name="settings_toolbar">Thanh công cụ</string>
+    <string name="settings_move_up">Đưa %1$s lên</string>
+    <string name="settings_move_down">Đưa %1$s xuống</string>
+    <string name="settings_reset">Khôi phục cài đặt mặc định</string>
+    <string name="settings_reset_title">Khôi phục cài đặt mặc định?</string>
+    <string name="settings_reset_message">Từ, câu trả lời và sản phẩm của bạn vẫn được giữ.</string>
+    <string name="settings_reset_confirm">Khôi phục</string>
+    <string name="products_summary">Giá và liên kết để chèn khi chat</string>
+    <string name="product_add">Thêm sản phẩm</string>
+    <string name="product_edit">Sửa sản phẩm</string>
+    <string name="product_delete_title">Xoá sản phẩm này?</string>
+    <string name="product_empty_title">Chưa có sản phẩm</string>
+    <string name="product_empty_message">Thêm các sản phẩm khách hay hỏi, rồi chèn giá và liên kết ngay từ bàn phím.</string>
+    <string name="product_name">Tên sản phẩm</string>
+    <string name="product_price">Giá (VNĐ)</string>
+    <string name="product_price_error">Nhập giá như 350.000, 350k hoặc 1tr2.</string>
+    <string name="product_description">Mô tả</string>
+    <string name="product_url">Liên kết sản phẩm</string>
+    <string name="product_image">Hình ảnh</string>
+    <string name="product_image_url">Liên kết ảnh</string>
+    <string name="product_image_rights">Tôi sở hữu hoặc được phép chia sẻ ảnh này</string>
+    <string name="product_image_error_https">Dùng liên kết đầy đủ, bắt đầu bằng https://.</string>
+    <string name="product_image_error_host">Liên kết này thiếu tên trang web.</string>
+    <string name="product_image_error_credentials">Bỏ tên đăng nhập và mật khẩu khỏi liên kết.</string>
+    <string name="product_promotion">Khuyến mãi</string>
+    <string name="product_promotion_code">Mã giảm giá</string>
+    <string name="product_promotion_validity">Thời hạn</string>
+    <string name="product_promotion_terms">Điều kiện</string>
+    <string name="templates_title">Mẫu trả lời nâng cao</string>
+    <string name="templates_summary">Thẻ, lệnh tắt như /ship, chỗ trống để điền</string>
+    <string name="template_add">Thêm câu trả lời</string>
+    <string name="template_edit">Sửa câu trả lời</string>
+    <string name="template_empty_title">Chưa có câu trả lời</string>
+    <string name="template_empty_message">Viết câu trả lời một lần rồi chèn lại từ bàn phím.</string>
+    <string name="template_title">Tiêu đề</string>
+    <string name="template_body">Nội dung</string>
+    <string name="template_body_help">Viết {{ten}} ở chỗ cần điền khi gửi.</string>
+    <string name="template_shortcut">Lệnh tắt</string>
+    <string name="template_favorite">Yêu thích</string>
+    <string name="template_more">Khác</string>
+    <string name="template_category">Nhóm</string>
+    <string name="template_tags">Thẻ</string>
+    <string name="template_media">Liên kết ảnh hoặc tệp</string>
+    <string name="template_profiles">Chỉ dùng cho hồ sơ</string>
+    <string name="template_comma_help">Cách nhau bằng dấu phẩy.</string>
+    <string name="template_copy_of">Bản sao của %1$s</string>
+    <string name="template_duplicate">Nhân bản</string>
+    <string name="template_archive">Lưu trữ</string>
+    <string name="template_archive_title">Lưu trữ câu trả lời này?</string>
+    <string name="template_archive_message">“%1$s” sẽ không còn hiện trên bàn phím.</string>
+    <string name="template_delete_title">Xoá câu trả lời này?</string>
+    <string name="template_delete_message">“%1$s” sẽ bị xoá vĩnh viễn.</string>
+    <string name="template_save_error">Không thực hiện được. Chưa có gì thay đổi.</string>
+    <string name="profiles_title">Bàn phím theo ứng dụng</string>
+    <string name="profiles_summary">Giao diện và công cụ riêng cho Zalo, Messenger…</string>
+    <string name="profile_add">Thêm ứng dụng</string>
+    <string name="profile_edit">Sửa ứng dụng</string>
+    <string name="profile_empty_title">Mọi ứng dụng dùng chung bàn phím</string>
+    <string name="profile_empty_message">Thêm ứng dụng để đặt riêng ngôn ngữ, chiều cao và công cụ.</string>
+    <string name="profile_package">Mã ứng dụng</string>
+    <string name="profile_package_help">Chọn ở trên hoặc nhập mã, ví dụ com.zing.zalo.</string>
+    <string name="profile_name">Tên</string>
+    <string name="profile_keyboard">Bàn phím</string>
+    <string name="profile_private">Riêng tư</string>
+    <string name="profile_private_summary">Tắt gợi ý, bộ nhớ tạm và công cụ bán hàng trong ứng dụng này</string>
+    <string name="profile_reply_pack">Gói câu trả lời hiện trước</string>
+    <string name="profile_delete_title">Bỏ ứng dụng này?</string>
+    <string name="profile_delete_message">%1$s sẽ dùng lại bàn phím chung.</string>
+    <string name="pack_title">Nhập và xuất câu trả lời</string>
+    <string name="pack_summary">Chuyển câu trả lời sang máy khác</string>
+    <string name="pack_export">Xuất</string>
+    <string name="pack_export_help">Tạo đoạn chữ để sao chép sang máy khác. Để trống mã gói nếu muốn xuất tất cả.</string>
+    <string name="pack_export_action">Tạo nội dung</string>
+    <string name="pack_id">Mã gói</string>
+    <string name="pack_name">Tên gói</string>
+    <string name="pack_content">Nội dung gói</string>
+    <string name="pack_payload">Nội dung đã xuất</string>
+    <string name="pack_check">Kiểm tra</string>
+    <string name="pack_import">Nhập</string>
+    <string name="pack_import_help">Dán nội dung đã xuất vào đây, kiểm tra rồi nhập. Trước đó chưa có gì thay đổi.</string>
+    <string name="pack_unreadable">Không nhập được nội dung này: %1$s</string>
+    <plurals name="settings_days">
+        <item quantity="other">%1$d ngày</item>
+    </plurals>
+    <plurals name="template_uses">
+        <item quantity="other">đã dùng %1$d lần</item>
+    </plurals>
+    <plurals name="pack_exported">
+        <item quantity="other">Đã xuất %1$d câu trả lời.</item>
+    </plurals>
+    <plurals name="pack_ready">
+        <item quantity="other">Có %1$d câu trả lời sẵn sàng để nhập.</item>
+    </plurals>
+    <plurals name="pack_imported">
+        <item quantity="other">Đã nhập %1$d câu trả lời.</item>
+    </plurals>
 </resources>

@@ -5,7 +5,6 @@
     <string name="welcome_message">Welcome to Eragear Keyboard Copilot (formerly Seller Keyboard)!</string>
     <string name="enable_keyboard_prompt">First, you need to enable the Eragear Keyboard Copilot to use the app.</string>
     <!-- HomePage -->
-    <string name="homepage">Home Page</string>
 
     <!-- Add Snippet -->
     <string name="add_snippet">Add Snippet</string>
@@ -19,10 +18,6 @@
     <string name="save">Save</string>
 
     <!-- Menu -->
-    <string name="enable_keyboard">Enable/Disable Keyboard</string>
-    <string name="change_keyboard">Change Keyboard</string>
-    <string name="enable_key_vibration">Enable key vibration</string>
-    <string name="disable_key_vibration">Disable key vibration</string>
     <string name="voice">Voice input</string>
     <string name="voice_cancel">Cancel voice typing</string>
     <string name="vietnamese_input">Vietnamese input</string>
@@ -44,15 +39,11 @@
 
     <string name="keyboard">Keyboard</string>
     <string name="title_activity_home">Eragear Keyboard Copilot</string>
-    <string name="switch_to_seller_keyboard">Switch to Eragear Keyboard Copilot</string>
     <string name="settings">Settings</string>
-    <string name="switch_keyboard_hint">Open the keyboard picker to quickly use your snippets.</string>
-    <string name="open_keyboard_picker">Open keyboard picker</string>
     <plurals name="snippet_total_count">
         <item quantity="one">%1$d snippet</item>
         <item quantity="other">%1$d snippets</item>
     </plurals>
-    <string name="snippet_swipe_hint">Swipe a card to delete</string>
     <string name="empty_snippet_title">No snippets yet</string>
     <string name="empty_snippet_description">Create your first snippet to answer customers faster and more consistently.</string>
     <string name="snippet_untitled">Untitled snippet</string>
@@ -61,14 +52,9 @@
         <item quantity="one">%1$d image</item>
         <item quantity="other">%1$d images</item>
     </plurals>
-    <string name="snippet_no_image">No image attached</string>
     <string name="snippet_image">Snippet image</string>
-    <string name="swipe_release_delete">Release to delete</string>
     <string name="delete_snippet">Delete snippet</string>
-    <string name="tap_to_edit">Tap to edit</string>
     <string name="back">Back</string>
-    <string name="snippet_saved">Snippet saved</string>
-    <string name="snippet_updated">Snippet updated</string>
     <string name="snippet_form_invalid">Enter a label and content to save this snippet.</string>
     <string name="snippet_save_error">Could not save snippet</string>
     <string name="snippet_update_error">Could not update snippet</string>
@@ -268,4 +254,163 @@
     <string name="formula_product_cost">Product cost</string>
     <string name="formula_fee_amount">Platform fee</string>
     <string name="formula_shipping_cost">Shipping cost</string>
+
+    <!-- App screens -->
+    <string name="add">Add</string>
+    <string name="delete">Delete</string>
+    <string name="delete_named">Delete %1$s</string>
+    <string name="more_for">More for %1$s</string>
+    <string name="home_try">Try typing here</string>
+    <string name="home_try_telex">For example: tieengs Vieetj becomes tiếng Việt.</string>
+    <string name="home_other_keyboard">You are using another keyboard.</string>
+    <string name="home_use_keyboard">Switch to this keyboard</string>
+    <string name="snippet_deleted">Snippet deleted</string>
+    <string name="settings_summary">Typing, look, sound and toolbar</string>
+    <string name="settings_try">Type here to see your changes</string>
+    <string name="settings_typing">Typing</string>
+    <string name="settings_language">Language</string>
+    <string name="language_both">Both</string>
+    <string name="language_vietnamese">Vietnamese</string>
+    <string name="language_english">English</string>
+    <string name="settings_modern_tone">Modern tone placement</string>
+    <string name="settings_modern_tone_summary">hoà, khoẻ, thuý instead of hòa, khỏe, thúy</string>
+    <string name="settings_double_space">Double space for a full stop</string>
+    <string name="settings_double_space_summary">Press space twice after a word</string>
+    <string name="settings_look">Look</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_height">Height</string>
+    <string name="height_compact">Low</string>
+    <string name="height_standard">Normal</string>
+    <string name="height_tall">High</string>
+    <string name="settings_one_handed">One-handed</string>
+    <string name="one_handed_off">Off</string>
+    <string name="one_handed_left">Left</string>
+    <string name="one_handed_right">Right</string>
+    <string name="settings_number_row">Number row</string>
+    <string name="settings_symbol_hints">Symbols on letter keys</string>
+    <string name="settings_symbol_hints_summary">Hold a key to type its symbol</string>
+    <string name="settings_key_borders">Key borders</string>
+    <string name="settings_high_contrast">High contrast</string>
+    <string name="settings_feedback">Touch feedback</string>
+    <string name="settings_popup">Show the pressed letter above the key</string>
+    <string name="settings_haptic">Vibration</string>
+    <string name="settings_haptic_strength">Vibration strength</string>
+    <string name="settings_sound">Sound</string>
+    <string name="settings_sound_volume">Sound volume</string>
+    <string name="settings_suggestions">Suggestions</string>
+    <string name="settings_learning">Use my words</string>
+    <string name="settings_learning_summary">Your words are only stored on this phone</string>
+    <string name="settings_words_add">Add a word</string>
+    <string name="settings_words_remove">Remove %1$s</string>
+    <string name="settings_words_clear">Delete all my words</string>
+    <string name="settings_words_clear_title">Delete all your words?</string>
+    <string name="settings_words_clear_message">This cannot be undone.</string>
+    <string name="settings_clipboard_history">Keep what I copy</string>
+    <string name="settings_clipboard_history_summary">Skips one-time codes, card numbers and messages about passwords</string>
+    <string name="settings_clipboard_delete">Delete after</string>
+    <string name="settings_never">Never</string>
+    <string name="settings_toolbar">Toolbar</string>
+    <string name="settings_move_up">Move %1$s up</string>
+    <string name="settings_move_down">Move %1$s down</string>
+    <string name="settings_reset">Restore default settings</string>
+    <string name="settings_reset_title">Restore default settings?</string>
+    <string name="settings_reset_message">Your words, replies and products are kept.</string>
+    <string name="settings_reset_confirm">Restore</string>
+    <string name="products_summary">Prices and links to insert in a chat</string>
+    <string name="product_add">Add product</string>
+    <string name="product_edit">Edit product</string>
+    <string name="product_delete_title">Delete this product?</string>
+    <string name="product_empty_title">No products yet</string>
+    <string name="product_empty_message">Add the products customers ask about most, then insert the price and link from the keyboard.</string>
+    <string name="product_name">Name</string>
+    <string name="product_price">Price (VND)</string>
+    <string name="product_price_error">Write a price such as 350.000, 350k or 1tr2.</string>
+    <string name="product_description">Description</string>
+    <string name="product_url">Product link</string>
+    <string name="product_image">Image</string>
+    <string name="product_image_url">Image link</string>
+    <string name="product_image_rights">I own this image or may share it</string>
+    <string name="product_image_error_https">Use a complete link that starts with https://.</string>
+    <string name="product_image_error_host">This link has no website name.</string>
+    <string name="product_image_error_credentials">Remove the user name and password from the link.</string>
+    <string name="product_promotion">Promotion</string>
+    <string name="product_promotion_code">Code</string>
+    <string name="product_promotion_validity">Valid until</string>
+    <string name="product_promotion_terms">Terms</string>
+    <string name="templates_title">Advanced replies</string>
+    <string name="templates_summary">Tags, shortcuts such as /ship, and blanks to fill in</string>
+    <string name="template_add">Add reply</string>
+    <string name="template_edit">Edit reply</string>
+    <string name="template_empty_title">No replies yet</string>
+    <string name="template_empty_message">Write a reply once and insert it from the keyboard.</string>
+    <string name="template_title">Title</string>
+    <string name="template_body">Reply</string>
+    <string name="template_body_help">Write {{name}} where something has to be filled in.</string>
+    <string name="template_shortcut">Shortcut</string>
+    <string name="template_favorite">Favorite</string>
+    <string name="template_more">More</string>
+    <string name="template_category">Group</string>
+    <string name="template_tags">Tags</string>
+    <string name="template_media">Image or file links</string>
+    <string name="template_profiles">Only in these profiles</string>
+    <string name="template_comma_help">Separate with commas.</string>
+    <string name="template_copy_of">Copy of %1$s</string>
+    <string name="template_duplicate">Duplicate</string>
+    <string name="template_archive">Archive</string>
+    <string name="template_archive_title">Archive this reply?</string>
+    <string name="template_archive_message">“%1$s” will no longer show on the keyboard.</string>
+    <string name="template_delete_title">Delete this reply?</string>
+    <string name="template_delete_message">“%1$s” will be deleted for good.</string>
+    <string name="template_save_error">That did not work. Nothing was changed.</string>
+    <string name="profiles_title">Keyboard per app</string>
+    <string name="profiles_summary">Own look and tools for Zalo, Messenger and others</string>
+    <string name="profile_add">Add app</string>
+    <string name="profile_edit">Edit app</string>
+    <string name="profile_empty_title">Same keyboard everywhere</string>
+    <string name="profile_empty_message">Add an app to give it its own language, height and tools.</string>
+    <string name="profile_package">App ID</string>
+    <string name="profile_package_help">Pick an app above, or type its ID, for example com.zing.zalo.</string>
+    <string name="profile_name">Name</string>
+    <string name="profile_keyboard">Keyboard</string>
+    <string name="profile_private">Private</string>
+    <string name="profile_private_summary">No suggestions, clipboard or seller tools in this app</string>
+    <string name="profile_reply_pack">Reply pack to show first</string>
+    <string name="profile_delete_title">Remove this app?</string>
+    <string name="profile_delete_message">%1$s will use the common keyboard again.</string>
+    <string name="pack_title">Import and export replies</string>
+    <string name="pack_summary">Move replies to another phone</string>
+    <string name="pack_export">Export</string>
+    <string name="pack_export_help">Creates text that you can copy to another phone. Leave the pack ID empty to export every reply.</string>
+    <string name="pack_export_action">Create text</string>
+    <string name="pack_id">Pack ID</string>
+    <string name="pack_name">Pack name</string>
+    <string name="pack_content">Content</string>
+    <string name="pack_payload">Exported text</string>
+    <string name="pack_check">Check</string>
+    <string name="pack_import">Import</string>
+    <string name="pack_import_help">Paste exported text here, check it, then import. Nothing changes before that.</string>
+    <string name="pack_unreadable">This text cannot be imported: %1$s</string>
+    <plurals name="settings_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="template_uses">
+        <item quantity="one">used %1$d time</item>
+        <item quantity="other">used %1$d times</item>
+    </plurals>
+    <plurals name="pack_exported">
+        <item quantity="one">Exported %1$d reply.</item>
+        <item quantity="other">Exported %1$d replies.</item>
+    </plurals>
+    <plurals name="pack_ready">
+        <item quantity="one">%1$d reply is ready to import.</item>
+        <item quantity="other">%1$d replies are ready to import.</item>
+    </plurals>
+    <plurals name="pack_imported">
+        <item quantity="one">Imported %1$d reply.</item>
+        <item quantity="other">Imported %1$d replies.</item>
+    </plurals>
 </resources>
