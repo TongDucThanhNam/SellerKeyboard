@@ -34,6 +34,7 @@ class EditorInfoPolicyTest {
             assertTrue(policy.isPasswordField)
             assertTrue(policy.isSensitiveField)
             assertFalse(policy.canUseTelex)
+            assertFalse(policy.canAutoCapitalize)
             assertFalse(policy.canShowClipboard)
             assertFalse(policy.canUseVoiceTyping)
             assertTrue(policy.canUseInlineAutofill)
@@ -83,7 +84,7 @@ class EditorInfoPolicyTest {
     }
 
     @Test
-    fun writingToolsOptOut_andPrivateProfile_failClosed() {
+    fun writingToolsOptOut_andPrivateProfile_onlyKeepPlainTyping() {
         val writingToolsDisabled = EditorInfoPolicy.fromInputType(
             inputType = typeClassText,
             writingToolsEnabled = false
@@ -95,7 +96,8 @@ class EditorInfoPolicyTest {
 
         listOf(writingToolsDisabled, privateProfile).forEach { policy ->
             assertTrue(policy.isSensitiveField)
-            assertFalse(policy.canUseTelex)
+            assertTrue(policy.canUseTelex)
+            assertTrue(policy.canAutoCapitalize)
             assertFalse(policy.canShowClipboard)
             assertFalse(policy.canUseVoiceTyping)
             assertTrue(policy.canUseInlineAutofill)

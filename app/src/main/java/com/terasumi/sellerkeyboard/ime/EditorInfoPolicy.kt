@@ -40,10 +40,9 @@ data class EditorInfoPolicy(
     val isMultiline: Boolean = isTextField &&
         inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
 
-    val canAutoCapitalize: Boolean = isTextField && !isSensitiveField &&
-        !isEmailField && !isUrlField
-
-    val canUseTelex: Boolean = isTextField && !isSensitiveField && !isEmailField && !isUrlField
+    // Typing itself keeps working in a private profile: neither feature stores or offers anything.
+    val canAutoCapitalize: Boolean = isTextField && !privacy.isSecret && !isEmailField && !isUrlField
+    val canUseTelex: Boolean = isTextField && !privacy.isSecret && !isEmailField && !isUrlField
     val canShowClipboard: Boolean = privacy.canOfferClipboard
     val canUseVoiceTyping: Boolean = isTextField && privacy.canUseVoice
     val canUseInlineAutofill: Boolean = privacy.canUseInlineAutofill

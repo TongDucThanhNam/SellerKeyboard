@@ -7,6 +7,8 @@ package com.terasumi.sellerkeyboard.ime
  */
 data class EditorPrivacyPolicy(
     val isSensitive: Boolean,
+    /** The value itself is a secret. Private profiles are sensitive without being secret. */
+    val isSecret: Boolean,
     val canReadSurroundingText: Boolean,
     val canOfferCandidates: Boolean,
     val canLearn: Boolean,
@@ -26,11 +28,12 @@ data class EditorPrivacyPolicy(
             isPrivateProfile: Boolean = false,
             hasEditor: Boolean = true
         ): EditorPrivacyPolicy {
-            val sensitive = isPassword || isAuthenticationValue ||
-                !writingToolsEnabled || isPrivateProfile
+            val secret = isPassword || isAuthenticationValue
+            val sensitive = secret || !writingToolsEnabled || isPrivateProfile
 
             return EditorPrivacyPolicy(
                 isSensitive = sensitive,
+                isSecret = secret,
                 canReadSurroundingText = hasEditor && !sensitive,
                 canOfferCandidates = hasEditor && !sensitive,
                 canLearn = hasEditor && !sensitive,
