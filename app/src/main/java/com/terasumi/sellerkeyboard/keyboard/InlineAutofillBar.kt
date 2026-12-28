@@ -43,7 +43,7 @@ fun InlineAutofillBar(
                 }
             )
             .background(myColor.keyboardBackground.copy(alpha = 0.98f))
-            .padding(horizontal = if (isLandscape) 6.dp else 8.dp, vertical = 2.dp),
+            .padding(horizontal = if (isLandscape) 6.dp else 8.dp, vertical = 0.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         LazyRow(

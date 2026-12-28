@@ -4,8 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -20,14 +20,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.util.Consumer
 import androidx.emoji2.emojipicker.EmojiPickerView
+import com.terasumi.sellerkeyboard.R
 import com.terasumi.sellerkeyboard.emoji.EmojiSearchIndex
 import com.terasumi.sellerkeyboard.emoji.LocalRecentEmojiProvider
 
@@ -44,7 +46,7 @@ fun EmojiKeyboard(
     val recentProvider = remember(context) { LocalRecentEmojiProvider(context) }
     val searchResults = remember(query) { EmojiSearchIndex.search(query) }
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -52,8 +54,8 @@ fun EmojiKeyboard(
         ) {
             InImeTextField(
                 value = query,
-                label = "Search emoji",
-                accessibilityLabel = "Emoji search",
+                label = stringResource(R.string.emoji_search),
+                accessibilityLabel = stringResource(R.string.emoji_search),
                 onClick = { queryEditing = true },
                 modifier = Modifier.weight(1f),
             )
@@ -61,20 +63,20 @@ fun EmojiKeyboard(
                 recentProvider.clear()
                 pickerGeneration += 1
             }) {
-                Text("Clear recents")
+                Text(stringResource(R.string.emoji_clear_recents))
             }
         }
 
         if (queryEditing) {
             CompactInImeTextKeypad(
-                value = query,
+                value = { query },
                 onValueChange = { query = it },
                 onDone = { queryEditing = false },
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
         } else if (query.isNotBlank()) {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().height(if (isLandscape) 110.dp else 150.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -105,7 +107,7 @@ fun EmojiKeyboard(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (isLandscape) 130.dp else 220.dp)
+                        .weight(1f)
                 )
             }
         }

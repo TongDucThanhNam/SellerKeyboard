@@ -37,6 +37,8 @@ data class KeyboardRuntimeState(
     }
 }
 
+internal const val DEFAULT_SHIFT_DOUBLE_TAP_TIMEOUT_MS = 300L
+
 internal fun resolveShiftMode(
     current: ShiftMode,
     timeSinceLastShift: Long,

@@ -2,6 +2,7 @@ package com.terasumi.sellerkeyboard.ime
 
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import com.terasumi.sellerkeyboard.settings.KeyboardLanguageMode
 
 class EditorSessionCoordinator {
     val state: MutableState<EditorSession> = mutableStateOf(EditorSession.Inactive)
@@ -14,16 +15,6 @@ class EditorSessionCoordinator {
         state.value = EditorSession.Inactive
     }
 
-    fun updateSelection(start: Int, end: Int, capsMode: Int) {
-        updateActive { session ->
-            session.copy(
-                selectionStart = start,
-                selectionEnd = end,
-                currentCapsMode = capsMode
-            )
-        }
-    }
-
     fun updateSurface(surface: ActiveImeSurface) {
         updateActive { it.copy(activeSurface = surface) }
     }
@@ -32,14 +23,8 @@ class EditorSessionCoordinator {
         updateActive { it.copy(candidateSource = source) }
     }
 
-    fun updateComposition(text: String, start: Int, end: Int) {
-        updateActive {
-            it.copy(
-                composingText = text,
-                composingStart = if (text.isEmpty()) -1 else start,
-                composingEnd = if (text.isEmpty()) -1 else end
-            )
-        }
+    fun updateLanguageMode(mode: KeyboardLanguageMode) {
+        updateActive { it.copy(languageMode = mode) }
     }
 
     private inline fun updateActive(transform: (EditorSession) -> EditorSession) {

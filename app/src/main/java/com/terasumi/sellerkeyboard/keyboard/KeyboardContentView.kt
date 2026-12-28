@@ -13,7 +13,10 @@ internal const val MAX_KEYBOARD_FONT_SCALE = 1.15f
 internal fun cappedKeyboardFontScale(systemFontScale: Float): Float =
     systemFontScale.coerceAtMost(MAX_KEYBOARD_FONT_SCALE)
 
-class KeyboardContentView(context: Context) : AbstractComposeView(context) {
+internal class KeyboardContentView(
+    context: Context,
+    private val host: KeyboardHost
+) : AbstractComposeView(context) {
     @Composable
     override fun Content() {
         val systemDensity = LocalDensity.current
@@ -27,7 +30,7 @@ class KeyboardContentView(context: Context) : AbstractComposeView(context) {
         // makes keys overlap and hides editor actions. Cap visual glyph scaling
         // while retaining full-size touch targets and uncapped TalkBack semantics.
         CompositionLocalProvider(LocalDensity provides keyboardDensity) {
-            KeyboardContent()
+            KeyboardContent(host)
         }
     }
 }

@@ -25,7 +25,7 @@ fun SellerShortcutBar(
     onTemplate: (SellerReplyTemplate) -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(52.dp).padding(vertical = 2.dp),
+        modifier = Modifier.fillMaxWidth().height(KEYBOARD_STRIP_HEIGHT),
         verticalAlignment = Alignment.CenterVertically
     ) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -1,521 +1,709 @@
 package com.terasumi.sellerkeyboard.keyboard
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.outlined.Backspace
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.terasumi.sellerkeyboard.R
+import com.terasumi.sellerkeyboard.ime.EditorSession
 import com.terasumi.sellerkeyboard.keyboard.theme.KeyboardColors
 import com.terasumi.sellerkeyboard.keyboard.theme.LightKeyboardColors
 import com.terasumi.sellerkeyboard.settings.KeyboardHeightPreset
 import com.terasumi.sellerkeyboard.settings.OneHandedSide
+import kotlin.math.roundToInt
 
+private const val ONE_HANDED_WIDTH = 0.78f
+
+/** Height of a row including the gap below it, which is also its touch height. */
+internal fun keyRowPitch(preset: KeyboardHeightPreset, isLandscape: Boolean): Dp = when (preset) {
+    KeyboardHeightPreset.COMPACT -> if (isLandscape) 40.dp else 48.dp
+    KeyboardHeightPreset.STANDARD -> if (isLandscape) 44.dp else 54.dp
+    KeyboardHeightPreset.TALL -> if (isLandscape) 50.dp else 60.dp
+}
+
+internal fun numberRowPitch(preset: KeyboardHeightPreset): Dp = when (preset) {
+    KeyboardHeightPreset.COMPACT -> 44.dp
+    KeyboardHeightPreset.STANDARD -> 48.dp
+    KeyboardHeightPreset.TALL -> 54.dp
+}
+
+/** Landscape has no room for a fifth row. */
+internal fun visibleRows(
+    rows: List<List<KeyboardKeyDefinition>>,
+    isLandscape: Boolean
+): List<List<KeyboardKeyDefinition>> = if (isLandscape && rows.size == 5) rows.drop(1) else rows
+
+/** The key area for a fixed layout. */
 @Composable
 fun Keyboard(
     keyboardRows: List<List<KeyboardKeyDefinition>>,
     keyboardState: KeyboardState,
     myColor: KeyboardColors,
     isLandscape: Boolean,
-    renderEpoch: Long = 0L,
-    languageLabel: String = "",
-    languageToggleLabel: String = "",
-    canToggleLanguage: Boolean = false,
-    onToggleLanguage: () -> Unit = {},
-    selectionEnd: Int = -1,
     popupPreviewEnabled: Boolean = true,
     keyBorders: Boolean = false,
     heightPreset: KeyboardHeightPreset = KeyboardHeightPreset.STANDARD,
     oneHandedSide: OneHandedSide = OneHandedSide.OFF,
     onAction: (KeyboardAction) -> Unit
 ) {
-    val rows = remember(keyboardRows, isLandscape) {
-        if (isLandscape && keyboardRows.count() == 5) {
-            keyboardRows.drop(1)
-        } else {
-            keyboardRows
-        }
-    }
-
-    val keyboardAlignment = when (oneHandedSide) {
-        OneHandedSide.RIGHT -> Alignment.CenterEnd
-        OneHandedSide.LEFT, OneHandedSide.OFF -> Alignment.CenterStart
-    }
-    val keyboardWidthFraction = if (oneHandedSide == OneHandedSide.OFF) 1f else 0.78f
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth(),
-        contentAlignment = keyboardAlignment
-    ) {
-        // Recreate the key subtree when restartInput establishes a new editor
-        // session. This reliably refreshes equal-shaped layouts without adding
-        // a custom draw layer that can interfere with accessibility focus.
-        key(renderEpoch) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth(keyboardWidthFraction)
-                    .background(myColor.keyboardBackground)
-                    .padding(
-                        horizontal = if (isLandscape) 2.dp else 3.dp,
-                        vertical = if (isLandscape) 3.dp else 4.dp
-                    ),
-                verticalArrangement = Arrangement.spacedBy(if (isLandscape) 5.dp else 6.dp)
-            ) {
-                val rowCount = rows.count()
-                for (index in 0 until rowCount) {
-                    KeyboardRow(
-                        keyList = rows[index],
-                        rowCount = rowCount,
-                        myColor = myColor,
-                        isLandscape = isLandscape,
-                        languageLabel = languageLabel,
-                        languageToggleLabel = languageToggleLabel,
-                        canToggleLanguage = canToggleLanguage,
-                        onToggleLanguage = onToggleLanguage,
-                        selectionEnd = selectionEnd,
-                        popupPreviewEnabled = popupPreviewEnabled,
-                        keyBorders = keyBorders,
-                        heightPreset = heightPreset,
-                        onAction = onAction
-                    )
-                }
+    val currentRows by rememberUpdatedState(keyboardRows)
+    val currentState by rememberUpdatedState(keyboardState)
+    val currentOnAction by rememberUpdatedState(onAction)
+    KeyboardKeys(
+        rows = { currentRows },
+        isCapsLockOn = { currentState == KeyboardState.DOUBLECAPS },
+        style = KeyboardKeyStyle(
+            colors = myColor,
+            isLandscape = isLandscape,
+            showPopups = popupPreviewEnabled,
+            showBorders = keyBorders,
+            heightPreset = heightPreset,
+            oneHandedSide = oneHandedSide
+        ),
+        spaceBar = SpaceBarLabel(),
+        input = remember {
+            object : KeyboardKeyInput {
+                override fun beginCursorGesture(): Int = -1
+                override fun onKeyDown() = Unit
+                override fun onAction(action: KeyboardAction) = currentOnAction(action)
+                override fun onToggleLanguage() = Unit
             }
+        }
+    )
+}
+
+@Immutable
+internal data class KeyboardKeyStyle(
+    val colors: KeyboardColors,
+    val isLandscape: Boolean,
+    val showPopups: Boolean = true,
+    val showBorders: Boolean = false,
+    val showSymbolHints: Boolean = false,
+    val heightPreset: KeyboardHeightPreset = KeyboardHeightPreset.STANDARD,
+    val oneHandedSide: OneHandedSide = OneHandedSide.OFF,
+    /** Replaces the height that [heightPreset] gives. */
+    val rowPitch: Dp? = null
+)
+
+/** What the space bar shows, and what TalkBack says when holding it switches the language. */
+@Immutable
+internal data class SpaceBarLabel(
+    val text: String = "",
+    val toggleDescription: String? = null
+)
+
+/** Receives what the keys do. */
+internal interface KeyboardKeyInput {
+    fun beginCursorGesture(): Int
+    fun onKeyDown()
+    fun onAction(action: KeyboardAction)
+    fun onToggleLanguage()
+}
+
+/**
+ * The key area. [rows] is read at touch time as well as while composing, so a key typed right
+ * after Shift is already a capital even if the new labels have not been drawn yet.
+ */
+@Composable
+internal fun KeyboardKeys(
+    rows: () -> List<List<KeyboardKeyDefinition>>,
+    isCapsLockOn: () -> Boolean,
+    style: KeyboardKeyStyle,
+    spaceBar: SpaceBarLabel,
+    input: KeyboardKeyInput
+) {
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth().background(style.colors.keyboardBackground),
+        contentAlignment = when (style.oneHandedSide) {
+            OneHandedSide.RIGHT -> Alignment.CenterEnd
+            OneHandedSide.LEFT, OneHandedSide.OFF -> Alignment.CenterStart
+        }
+    ) {
+        val density = LocalDensity.current
+        val surfaceWidth = maxWidth * (if (style.oneHandedSide == OneHandedSide.OFF) 1f else ONE_HANDED_WIDTH)
+        val dimensions = remember(density, surfaceWidth, style) {
+            with(density) {
+                KeyboardDimensions(
+                    width = surfaceWidth.toPx(),
+                    rowPitch = (style.rowPitch ?: keyRowPitch(style.heightPreset, style.isLandscape)).toPx(),
+                    numberRowPitch = numberRowPitch(style.heightPreset).toPx(),
+                    horizontalGap = 5.dp.toPx(),
+                    verticalGap = (if (style.isLandscape) 6.dp else 9.dp).toPx()
+                )
+            }
+        }
+        val currentRows by rememberUpdatedState(rows)
+        val geometryState = remember(dimensions, style.isLandscape) {
+            derivedStateOf {
+                KeyboardGeometry.resolve(visibleRows(currentRows(), style.isLandscape), dimensions)
+            }
+        }
+        val geometry by geometryState
+        val hasNumberRow = geometry.rows.size > 4
+        val controller = rememberTouchController(
+            geometry = { geometryState.value },
+            style = style,
+            input = input
+        )
+
+        Box(
+            modifier = Modifier
+                .size(surfaceWidth, with(density) { geometry.height.toDp() })
+                .keyTouches(controller)
+        ) {
+            KeyLayer(geometry, hasNumberRow, isCapsLockOn(), style, spaceBar, controller, input)
+            // The keys of a number pad are wide enough to see around a finger.
+            val isPad = geometry.rows.all { it.size <= 4 }
+            TouchOverlay(controller, if (isPad) style.copy(showPopups = false) else style)
+            StickyAlternatives(controller)
         }
     }
 }
 
 @Composable
-private fun KeyboardRow(
-    keyList: List<KeyboardKeyDefinition>,
-    rowCount: Int,
-    myColor: KeyboardColors,
-    isLandscape: Boolean,
-    languageLabel: String,
-    languageToggleLabel: String,
-    canToggleLanguage: Boolean,
-    onToggleLanguage: () -> Unit,
-    selectionEnd: Int,
-    popupPreviewEnabled: Boolean,
-    keyBorders: Boolean,
-    heightPreset: KeyboardHeightPreset,
-    onAction: (KeyboardAction) -> Unit
-) {
-    val rowHeight = when (heightPreset) {
-        KeyboardHeightPreset.COMPACT -> if (isLandscape) 40.dp else 44.dp
-        KeyboardHeightPreset.STANDARD -> 48.dp
-        KeyboardHeightPreset.TALL -> if (isLandscape) 52.dp else 56.dp
-    }
-    val keyGap = if (isLandscape) 3.dp else 4.dp
+private fun rememberTouchController(
+    geometry: () -> KeyboardGeometry,
+    style: KeyboardKeyStyle,
+    input: KeyboardKeyInput
+): KeyTouchController {
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val viewConfiguration = LocalViewConfiguration.current
+    val currentGeometry by rememberUpdatedState(geometry)
+    val currentStyle by rememberUpdatedState(style)
+    val currentInput by rememberUpdatedState(input)
+    val controller = remember(scope, density, viewConfiguration) {
+        KeyTouchController(
+            scope = scope,
+            config = with(density) {
+                KeyTouchConfig(
+                    touchSlop = viewConfiguration.touchSlop,
+                    cursorStep = 11.dp.toPx(),
+                    deleteStep = 24.dp.toPx(),
+                    panelCellWidth = 42.dp.toPx(),
+                    panelCellHeight = 48.dp.toPx(),
+                    panelGap = 6.dp.toPx(),
+                    headroom = KEYBOARD_STRIP_HEIGHT.toPx(),
+                    spaceHoldMillis = viewConfiguration.longPressTimeoutMillis
+                )
+            },
+            target = object : KeyTouchTarget {
+                override val geometry: KeyboardGeometry get() = currentGeometry()
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(rowHeight)
-    ) {
-        val baseUnit = remember(maxWidth, keyGap) {
-            ((maxWidth - (keyGap * 9f)).coerceAtLeast(0.dp)) / 10f
+                override fun alternatives(key: KeyboardKeyDefinition): List<String> =
+                    alternativesFor(key, currentStyle, currentGeometry().rows.size > 4)
+
+                override fun beginCursorGesture(): Int = currentInput.beginCursorGesture()
+                override fun onKeyDown() = currentInput.onKeyDown()
+                override fun onAction(action: KeyboardAction) = currentInput.onAction(action)
+                override fun onToggleLanguage() = currentInput.onToggleLanguage()
+            }
+        )
+    }
+    DisposableEffect(controller) { onDispose(controller::cancelAll) }
+    return controller
+}
+
+private fun alternativesFor(
+    key: KeyboardKeyDefinition,
+    style: KeyboardKeyStyle,
+    hasNumberRow: Boolean
+): List<String> {
+    if (key.role != KeyboardKeyRole.CHARACTER) return emptyList()
+    val hint = if (style.showSymbolHints) KeyAlternativeMap.hintFor(key.label, hasNumberRow) else null
+    return listOfNotNull(hint) + KeyAlternativeMap.forKey(key.label)
+}
+
+private fun Modifier.keyTouches(controller: KeyTouchController): Modifier = pointerInput(controller) {
+    awaitPointerEventScope {
+        while (true) controller.handle(awaitPointerEvent())
+    }
+}
+
+private fun KeyTouchController.handle(event: PointerEvent) {
+    event.changes.forEach { change ->
+        val id = change.id.value
+        when {
+            change.changedToDownIgnoreConsumed() -> onDown(id, change.position, change.uptimeMillis)
+            change.changedToUpIgnoreConsumed() ->
+                // Compose reports a cancelled gesture as an "up" that is already consumed.
+                if (change.isConsumed) onCancel(id) else onUp(id, change.position, change.uptimeMillis)
+            change.pressed -> onMove(id, change.position)
         }
-        val metrics = remember(keyList, baseUnit, keyGap, rowCount) {
-            resolveKeyboardRowMetrics(
-                keyList = keyList.map { it.label },
-                baseUnit = baseUnit,
-                keyGap = keyGap,
-                rowCount = rowCount
+        change.consume()
+    }
+}
+
+/** All keys at rest. In its own layer, so highlighting a key does not redraw the others. */
+@Composable
+private fun KeyLayer(
+    geometry: KeyboardGeometry,
+    hasNumberRow: Boolean,
+    isCapsLockOn: Boolean,
+    style: KeyboardKeyStyle,
+    spaceBar: SpaceBarLabel,
+    controller: KeyTouchController,
+    input: KeyboardKeyInput
+) {
+    val textMeasurer = rememberTextMeasurer(cacheSize = 128)
+    val isPad = geometry.rows.all { it.size <= 4 }
+    Layout(
+        modifier = Modifier.graphicsLayer(),
+        content = {
+            geometry.keys.forEach { bounds ->
+                Key(
+                    bounds = bounds,
+                    hint = if (style.showSymbolHints) {
+                        KeyAlternativeMap.hintFor(bounds.key.label, hasNumberRow)
+                    } else {
+                        null
+                    },
+                    hasAlternatives = alternativesFor(bounds.key, style, hasNumberRow).isNotEmpty(),
+                    isCapsLockOn = isCapsLockOn && bounds.key.role == KeyboardKeyRole.SHIFT,
+                    isPad = isPad,
+                    style = style,
+                    spaceBar = spaceBar,
+                    textMeasurer = textMeasurer,
+                    controller = controller,
+                    input = input
+                )
+            }
+        }
+    ) { measurables, _ ->
+        val placeables = measurables.mapIndexed { index, measurable ->
+            val touch = geometry.keys[index].touch
+            measurable.measure(
+                Constraints.fixed(
+                    touch.right.roundToInt() - touch.left.roundToInt(),
+                    touch.bottom.roundToInt() - touch.top.roundToInt()
+                )
             )
         }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = metrics.leadingMargin, end = metrics.trailingMargin),
-            horizontalArrangement = Arrangement.spacedBy(keyGap),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            keyList.forEachIndexed { index, key ->
-                Box(
-                    modifier = Modifier
-                        .width(metrics.keyWidths[index])
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val keyModifier = Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (keyBorders) {
-                                Modifier.border(
-                                    width = 1.dp,
-                                    color = myColor.iconColor.copy(alpha = 0.42f),
-                                    shape = RoundedCornerShape(if (isLandscape) 6.dp else 8.dp)
-                                )
-                            } else {
-                                Modifier
-                            }
-                        )
-                    when (key.role) {
-                        KeyboardKeyRole.SHIFT, KeyboardKeyRole.DELETE -> {
-                            FunctionKeyIcon(
-                                key = key,
-                                myColor = myColor,
-                                isLandscape = isLandscape,
-                                onAction = onAction,
-                                cursorPosition = selectionEnd,
-                                modifier = keyModifier
-                            )
-                        }
-
-                        KeyboardKeyRole.LAYOUT_SWITCH -> {
-                            SpecialFunctionKey(
-                                onPress = { onAction(key.action) },
-                                action = key.label,
-                                myColor = myColor,
-                                isLandscape = isLandscape,
-                                modifier = keyModifier,
-                                accessibilityLabel = key.contentDescription
-                            )
-                        }
-
-                        KeyboardKeyRole.ENTER -> {
-                            SpecialFunctionKeyIcon(
-                                contentDescription = key.contentDescription,
-                                myColor = myColor,
-                                isLandscape = isLandscape,
-                                onPress = { onAction(key.action) },
-                                modifier = keyModifier
-                            )
-                        }
-
-                        KeyboardKeyRole.SPACE -> {
-                            SpaceKey(
-                                languageLabel = languageLabel,
-                                languageToggleLabel = languageToggleLabel,
-                                canToggleLanguage = canToggleLanguage,
-                                myColor = myColor,
-                                isLandscape = isLandscape,
-                                onSpace = { onAction(key.action) },
-                                onToggleLanguage = onToggleLanguage,
-                                selectionEnd = selectionEnd,
-                                onMoveCursorTo = { position ->
-                                    onAction(KeyboardAction.MoveCursorTo(position))
-                                },
-                                modifier = keyModifier
-                            )
-                        }
-
-                        KeyboardKeyRole.CHARACTER -> {
-                            Keycap(
-                                key = key.label,
-                                myColor = myColor,
-                                isLandscape = isLandscape,
-                                onPress = { onAction(key.action) },
-                                onAlternativePress = { alternative ->
-                                    onAction(KeyboardAction.KeyPress(alternative))
-                                },
-                                popupPreviewEnabled = popupPreviewEnabled,
-                                modifier = keyModifier
-                            )
-                        }
-                    }
-                }
+        layout(geometry.width.roundToInt(), geometry.height.roundToInt()) {
+            placeables.forEachIndexed { index, placeable ->
+                val touch = geometry.keys[index].touch
+                placeable.place(touch.left.roundToInt(), touch.top.roundToInt())
             }
         }
     }
 }
 
 @Composable
-private fun SpaceKey(
-    languageLabel: String,
-    languageToggleLabel: String,
-    canToggleLanguage: Boolean,
-    myColor: KeyboardColors,
-    isLandscape: Boolean,
-    onSpace: () -> Unit,
-    onToggleLanguage: () -> Unit,
-    selectionEnd: Int,
-    onMoveCursorTo: (Int) -> Unit,
-    modifier: Modifier = Modifier
+private fun Key(
+    bounds: KeyBounds,
+    hint: String?,
+    hasAlternatives: Boolean,
+    isCapsLockOn: Boolean,
+    isPad: Boolean,
+    style: KeyboardKeyStyle,
+    spaceBar: SpaceBarLabel,
+    textMeasurer: TextMeasurer,
+    controller: KeyTouchController,
+    input: KeyboardKeyInput
 ) {
-    var isPressed by remember { mutableStateOf(false) }
-    val cornerRadius = if (isLandscape) 6.dp else 8.dp
-    val containerColor = if (isPressed) {
-        myColor.keyActionBackground.copy(alpha = 0.5f)
-    } else {
-        myColor.spaceBarBackground
+    val key = bounds.key
+    val colors = style.colors
+    val icon = keyIcon(key)?.let { rememberVectorPainter(it) }
+    val text = if (icon != null) "" else keyText(key, spaceBar)
+    val fontSize = keyFontSize(key, text, isPad, style.isLandscape)
+    val contentColor = when (key.role) {
+        KeyboardKeyRole.ENTER -> colors.onActionColor
+        KeyboardKeyRole.SPACE -> colors.hintColor
+        else -> colors.iconColor
     }
-    val description = if (canToggleLanguage && languageLabel.isNotBlank()) {
-        "Space. $languageToggleLabel $languageLabel"
+    val description = if (key.role == KeyboardKeyRole.SPACE && spaceBar.toggleDescription != null) {
+        "${localizedDescription(key)}. ${spaceBar.toggleDescription}"
     } else {
-        "Space"
+        localizedDescription(key)
     }
-    val viewConfiguration = LocalViewConfiguration.current
-    val density = LocalDensity.current
-    val cursorStepPx = with(density) { 12.dp.toPx() }
-    val currentSelectionEnd by rememberUpdatedState(selectionEnd)
-    val currentOnSpace by rememberUpdatedState(onSpace)
-    val currentOnToggleLanguage by rememberUpdatedState(onToggleLanguage)
-    val currentOnMoveCursorTo by rememberUpdatedState(onMoveCursorTo)
-
-    Box(
-        modifier = modifier
+    Spacer(
+        modifier = Modifier
             .semantics {
                 contentDescription = description
                 role = Role.Button
                 onClick {
-                    onSpace()
+                    input.onKeyDown()
+                    input.onAction(key.action)
                     true
                 }
-                if (canToggleLanguage) {
+                if (hasAlternatives) {
                     onLongClick {
-                        onToggleLanguage()
+                        controller.openStickyAlternatives(bounds)
+                        true
+                    }
+                } else if (key.role == KeyboardKeyRole.SPACE && spaceBar.toggleDescription != null) {
+                    onLongClick {
+                        input.onToggleLanguage()
                         true
                     }
                 }
             }
-            .background(
-                color = containerColor,
-                shape = RoundedCornerShape(cornerRadius)
-            )
-            .pointerInput(canToggleLanguage, languageLabel) {
-                awaitEachGesture {
-                    val gestureSelectionEnd = currentSelectionEnd
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    down.consume()
-                    isPressed = true
-                    val startX = down.position.x
-                    val startTime = down.uptimeMillis
-                    var emittedSteps = 0
-                    var moved = false
-                    var canceled = false
-
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.changes.size != 1) {
-                            canceled = true
-                            event.changes.forEach { it.consume() }
-                            break
-                        }
-                        val change = event.changes.first()
-                        val horizontalDistance = change.position.x - startX
-                        val outsideBounds = change.position.x < -viewConfiguration.touchSlop ||
-                            change.position.x > size.width + viewConfiguration.touchSlop ||
-                            change.position.y < -viewConfiguration.touchSlop ||
-                            change.position.y > size.height + viewConfiguration.touchSlop
-                        if (outsideBounds) {
-                            canceled = true
-                            change.consume()
-                            break
-                        }
-                        val steps = KeyboardGesturePolicy.cursorSteps(
-                            horizontalDistancePx = horizontalDistance,
-                            touchSlopPx = viewConfiguration.touchSlop,
-                            stepPx = cursorStepPx
-                        )
-                        if (steps != 0 && gestureSelectionEnd >= 0) {
-                            moved = true
-                            if (steps != emittedSteps) {
-                                emittedSteps = steps
-                                currentOnMoveCursorTo(
-                                    (gestureSelectionEnd + steps).coerceAtLeast(0)
-                                )
+            .drawWithCache {
+                val face = bounds.visual.translate(-bounds.touch.left, -bounds.touch.top)
+                val label = text.takeIf(String::isNotEmpty)?.let {
+                    textMeasurer.measure(
+                        text = it,
+                        style = TextStyle(
+                            color = contentColor,
+                            fontSize = fontSize,
+                            fontWeight = if (key.role == KeyboardKeyRole.CHARACTER) {
+                                FontWeight.Normal
+                            } else {
+                                FontWeight.Medium
                             }
-                        }
-                        if (!change.pressed) {
-                            if (!canceled && !moved) {
-                                if (canToggleLanguage &&
-                                    change.uptimeMillis - startTime >=
-                                    viewConfiguration.longPressTimeoutMillis) {
-                                    currentOnToggleLanguage()
-                                } else {
-                                    currentOnSpace()
-                                }
-                            }
-                            change.consume()
-                            break
-                        }
-                        change.consume()
-                    }
-                    if (canceled && moved && gestureSelectionEnd >= 0) {
-                        currentOnMoveCursorTo(gestureSelectionEnd)
-                    }
-                    isPressed = false
+                        ),
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1,
+                        constraints = Constraints(maxWidth = face.width.roundToInt().coerceAtLeast(0))
+                    )
                 }
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        if (canToggleLanguage && languageLabel.isNotBlank()) {
-            Text(
-                text = languageLabel,
-                color = myColor.iconColor.copy(alpha = 0.86f),
-                fontSize = if (isLandscape) 12.sp else 13.sp,
-                fontWeight = FontWeight.Medium
-            )
-        } else {
-            Icon(
-                imageVector = ImageVector.vectorResource(id = R.drawable.space_bar),
-                contentDescription = null,
-                tint = myColor.iconColor,
-                modifier = Modifier.size(if (isLandscape) 20.dp else 24.dp)
-            )
-        }
-    }
-}
-
-/** Well-known special key names used in keyboard layouts. */
-internal object SpecialKeys {
-    val SHIFT_VARIANTS = setOf("shift", "Shift", "SHIFT")
-    const val DELETE = "delete"
-    const val SYMBOLS = "symbols"
-    const val NUMBERS = "numbers"
-    const val NUMBERS_SWITCH = "123?"
-    const val TO_NUMBERS = "?123"
-    const val TO_ALPHA = "?ABC"
-    const val ENTER = "enter"
-    const val SPACE = "space"
-}
-
-internal data class KeySpan(
-    val unitMultiplier: Float,
-    val gapMultiplier: Float = 0f
-) {
-    fun toDp(baseUnit: Dp, keyGap: Dp): Dp {
-        return (baseUnit * unitMultiplier) + (keyGap * gapMultiplier)
-    }
-}
-
-internal data class KeyboardRowMetrics(
-    val keyWidths: List<Dp>,
-    val leadingMargin: Dp,
-    val trailingMargin: Dp
-)
-
-private val standardKeySpan = KeySpan(unitMultiplier = 1f, gapMultiplier = 0f)
-private val wideEdgeKeySpan = KeySpan(unitMultiplier = 1.5f, gapMultiplier = 0.5f)
-private val wideEnterFiveKeyRowSpan = KeySpan(unitMultiplier = 2.5f, gapMultiplier = 1.5f)
-private val spaceKeySpan = KeySpan(unitMultiplier = 4f, gapMultiplier = 3f)
-
-internal fun resolveKeyboardRowMetrics(
-    keyList: List<String>,
-    baseUnit: Dp,
-    keyGap: Dp,
-    rowCount: Int
-): KeyboardRowMetrics {
-    if (keyList.isEmpty()) {
-        return KeyboardRowMetrics(
-            keyWidths = emptyList(),
-            leadingMargin = 0.dp,
-            trailingMargin = 0.dp
-        )
-    }
-
-    val keySpans = keyList.map { key -> resolveKeySpan(key, keyList.size, rowCount) }
-    val keyWidths = keySpans.map { span -> span.toDp(baseUnit = baseUnit, keyGap = keyGap) }
-
-    val occupiedUnitTotal = keySpans.sumOf { it.unitMultiplier.toDouble() }.toFloat()
-    val occupiedGapTotal =
-        keySpans.sumOf { it.gapMultiplier.toDouble() }.toFloat() + (keyList.size - 1).coerceAtLeast(0)
-
-    val remainingUnits = (10f - occupiedUnitTotal).coerceAtLeast(0f)
-    val remainingGaps = (9f - occupiedGapTotal).coerceAtLeast(0f)
-
-    val shouldCenter = shouldCenterRow(keyList = keyList, keySpans = keySpans)
-    val marginSpan = if (shouldCenter || remainingUnits > 0f || remainingGaps > 0f) {
-        KeySpan(
-            unitMultiplier = remainingUnits / 2f,
-            gapMultiplier = remainingGaps / 2f
-        )
-    } else {
-        KeySpan(unitMultiplier = 0f, gapMultiplier = 0f)
-    }
-
-    val marginWidth = marginSpan.toDp(baseUnit = baseUnit, keyGap = keyGap)
-    return KeyboardRowMetrics(
-        keyWidths = keyWidths,
-        leadingMargin = marginWidth,
-        trailingMargin = marginWidth
+                val hintLabel = hint?.let {
+                    textMeasurer.measure(it, TextStyle(color = colors.hintColor, fontSize = 10.sp))
+                }
+                val iconSize = (if (style.isLandscape) 20.dp else 23.dp).toPx()
+                onDrawBehind {
+                    drawKeyFace(face, keyFaceColor(key, colors), style)
+                    label?.let {
+                        // The hint sits in the corner; nudge the letter so the pair looks centered.
+                        val nudge = if (hintLabel != null) 1.5.dp.toPx() else 0f
+                        drawText(
+                            it,
+                            topLeft = Offset(
+                                face.center.x - it.size.width / 2f,
+                                face.center.y - it.size.height / 2f + nudge
+                            )
+                        )
+                    }
+                    hintLabel?.let {
+                        drawText(
+                            it,
+                            topLeft = Offset(face.right - it.size.width - 4.dp.toPx(), face.top + 1.dp.toPx())
+                        )
+                    }
+                    icon?.let { drawIcon(it, face, iconSize, contentColor) }
+                    if (isCapsLockOn) {
+                        drawRoundRect(
+                            color = contentColor,
+                            topLeft = Offset(face.center.x - 6.dp.toPx(), face.bottom - 7.dp.toPx()),
+                            size = Size(12.dp.toPx(), 2.5.dp.toPx()),
+                            cornerRadius = CornerRadius(2.dp.toPx())
+                        )
+                    }
+                }
+            }
     )
 }
 
-private fun shouldCenterRow(keyList: List<String>, keySpans: List<KeySpan>): Boolean {
-    return keyList.size == 9 && keySpans.all { span -> span == standardKeySpan }
+/** Everything that follows a finger. State is read while drawing, so touches never recompose. */
+@Composable
+private fun TouchOverlay(controller: KeyTouchController, style: KeyboardKeyStyle) {
+    val textMeasurer = rememberTextMeasurer(cacheSize = 64)
+    Spacer(
+        modifier = Modifier
+            .matchLayer()
+            .drawBehind {
+                controller.pressedKeys.forEach { bounds ->
+                    drawRoundRect(
+                        color = style.colors.pressedOverlay,
+                        topLeft = bounds.visual.topLeft,
+                        size = bounds.visual.size,
+                        cornerRadius = keyCorner(style)
+                    )
+                }
+                if (style.showPopups) {
+                    controller.previewKey?.let { drawPreview(it, textMeasurer, style) }
+                }
+                controller.panel?.let { drawPanel(it, textMeasurer, style) }
+            }
+    )
 }
 
-private fun resolveKeySpan(key: String, rowSize: Int, rowCount: Int): KeySpan {
-    return when {
-        key == SpecialKeys.SPACE -> spaceKeySpan
-        key in wideEdgeKeys -> wideEdgeKeySpan
-        key == SpecialKeys.ENTER -> {
-            if (rowSize == 5 && rowCount <= 4) {
-                wideEnterFiveKeyRowSpan
-            } else {
-                wideEdgeKeySpan
-            }
+private fun Modifier.matchLayer(): Modifier = fillMaxWidth().height(0.dp).graphicsLayer(clip = false)
+
+private fun DrawScope.drawPreview(bounds: KeyBounds, textMeasurer: TextMeasurer, style: KeyboardKeyStyle) {
+    val key = bounds.visual
+    val width = maxOf(key.width * 1.3f, 46.dp.toPx())
+    val height = (if (style.isLandscape) 46.dp else 54.dp).toPx()
+    val left = (key.center.x - width / 2f).coerceIn(2.dp.toPx(), maxOf(2.dp.toPx(), size.width - width - 2.dp.toPx()))
+    val top = (key.top - height - 4.dp.toPx()).coerceAtLeast(2.dp.toPx() - KEYBOARD_STRIP_HEIGHT.toPx())
+    drawPopup(Rect(left, top, left + width, top + height), style)
+    val label = textMeasurer.measure(
+        bounds.key.label,
+        TextStyle(color = style.colors.iconColor, fontSize = 30.sp)
+    )
+    drawText(
+        label,
+        topLeft = Offset(
+            left + (width - label.size.width) / 2f,
+            top + (height - label.size.height) / 2f
+        )
+    )
+}
+
+private fun DrawScope.drawPanel(panel: AlternativesPanel, textMeasurer: TextMeasurer, style: KeyboardKeyStyle) {
+    drawPopup(panel.bounds, style)
+    panel.items.forEachIndexed { index, item ->
+        val left = panel.bounds.left + index * panel.cellWidth
+        val isSelected = index == panel.selectedIndex && !panel.isSticky
+        if (isSelected) {
+            val inset = 3.dp.toPx()
+            drawRoundRect(
+                color = style.colors.keyActionBackground,
+                topLeft = Offset(left + inset, panel.bounds.top + inset),
+                size = Size(panel.cellWidth - 2 * inset, panel.bounds.height - 2 * inset),
+                cornerRadius = CornerRadius(8.dp.toPx())
+            )
         }
-        else -> standardKeySpan
+        val label = textMeasurer.measure(
+            item,
+            TextStyle(
+                color = if (isSelected) style.colors.onActionColor else style.colors.iconColor,
+                fontSize = 23.sp
+            )
+        )
+        drawText(
+            label,
+            topLeft = Offset(
+                left + (panel.cellWidth - label.size.width) / 2f,
+                panel.bounds.top + (panel.bounds.height - label.size.height) / 2f
+            )
+        )
     }
 }
 
-private val wideEdgeKeys = setOf(
-    SpecialKeys.DELETE,
-    SpecialKeys.SYMBOLS,
-    SpecialKeys.NUMBERS,
-    SpecialKeys.NUMBERS_SWITCH,
-    SpecialKeys.TO_NUMBERS,
-    SpecialKeys.TO_ALPHA,
-    *SpecialKeys.SHIFT_VARIANTS.toTypedArray()
-)
+private fun DrawScope.drawPopup(bounds: Rect, style: KeyboardKeyStyle) {
+    val corner = CornerRadius(12.dp.toPx())
+    drawRoundRect(
+        color = style.colors.keyShadow,
+        topLeft = bounds.topLeft.plus(Offset(0f, 2.dp.toPx())),
+        size = bounds.size,
+        cornerRadius = corner
+    )
+    drawRoundRect(style.colors.popupBackground, bounds.topLeft, bounds.size, corner)
+    drawRoundRect(
+        color = style.colors.keyShadow,
+        topLeft = bounds.topLeft,
+        size = bounds.size,
+        cornerRadius = corner,
+        style = Stroke(0.75.dp.toPx())
+    )
+}
+
+/** Accessible entries for a panel opened by a long-press action instead of a finger. */
+@Composable
+private fun StickyAlternatives(controller: KeyTouchController) {
+    val panel = controller.panel?.takeIf { it.isSticky } ?: return
+    val density = LocalDensity.current
+    panel.items.forEachIndexed { index, item ->
+        Box(
+            modifier = Modifier
+                .offset {
+                    IntOffset(
+                        (panel.bounds.left + index * panel.cellWidth).roundToInt(),
+                        panel.bounds.top.roundToInt()
+                    )
+                }
+                .size(with(density) { panel.cellWidth.toDp() }, with(density) { panel.bounds.height.toDp() })
+                .semantics {
+                    contentDescription = item
+                    role = Role.Button
+                    onClick {
+                        controller.chooseAlternative(index)
+                        true
+                    }
+                }
+        )
+    }
+}
+
+private fun DrawScope.drawKeyFace(face: Rect, color: Color, style: KeyboardKeyStyle) {
+    val corner = keyCorner(style)
+    drawRoundRect(style.colors.keyShadow, face.topLeft.plus(Offset(0f, 1.dp.toPx())), face.size, corner)
+    drawRoundRect(color, face.topLeft, face.size, corner)
+    if (style.showBorders) {
+        drawRoundRect(
+            color = style.colors.iconColor.copy(alpha = 0.42f),
+            topLeft = face.topLeft,
+            size = face.size,
+            cornerRadius = corner,
+            style = Stroke(1.dp.toPx())
+        )
+    }
+}
+
+private fun DrawScope.drawIcon(icon: Painter, face: Rect, iconSize: Float, color: Color) {
+    translate(face.center.x - iconSize / 2f, face.center.y - iconSize / 2f) {
+        with(icon) { draw(Size(iconSize, iconSize), colorFilter = ColorFilter.tint(color)) }
+    }
+}
+
+private fun Density.keyCorner(style: KeyboardKeyStyle) =
+    CornerRadius((if (style.isLandscape) 6.dp else 8.dp).toPx())
+
+private fun keyFaceColor(key: KeyboardKeyDefinition, colors: KeyboardColors): Color = when (key.role) {
+    KeyboardKeyRole.CHARACTER, KeyboardKeyRole.SPACE -> colors.spaceBarBackground
+    KeyboardKeyRole.ENTER -> colors.keyActionBackground
+    else -> colors.keyAltBackground
+}
+
+@Composable
+private fun keyIcon(key: KeyboardKeyDefinition): ImageVector? = when (key.role) {
+    KeyboardKeyRole.SHIFT -> ImageVector.vectorResource(
+        if (key.label == "shift") R.drawable.arrow else R.drawable.arrow_up
+    )
+    KeyboardKeyRole.DELETE -> Icons.AutoMirrored.Outlined.Backspace
+    KeyboardKeyRole.EMOJI -> Icons.Outlined.EmojiEmotions
+    KeyboardKeyRole.ENTER -> when (key.contentDescription) {
+        "Enter", "Return" -> Icons.AutoMirrored.Filled.KeyboardReturn
+        "Send" -> Icons.AutoMirrored.Filled.Send
+        "Search" -> Icons.Default.Search
+        "Go", "Next" -> Icons.AutoMirrored.Filled.ArrowForward
+        "Previous" -> Icons.AutoMirrored.Filled.ArrowBack
+        "Done" -> Icons.Default.Check
+        else -> null
+    }
+    else -> null
+}
+
+/** What TalkBack reads; characters read as themselves. */
+@Composable
+internal fun localizedDescription(key: KeyboardKeyDefinition): String = when (key.role) {
+    KeyboardKeyRole.CHARACTER -> key.contentDescription
+    KeyboardKeyRole.SPACE -> stringResource(R.string.key_space)
+    KeyboardKeyRole.DELETE -> stringResource(R.string.key_delete)
+    KeyboardKeyRole.EMOJI -> stringResource(R.string.key_emoji)
+    KeyboardKeyRole.SHIFT -> stringResource(
+        when (key.label) {
+            "shift" -> R.string.key_shift_off
+            "Shift" -> R.string.key_shift_on
+            else -> R.string.key_caps_lock
+        }
+    )
+    KeyboardKeyRole.LAYOUT_SWITCH -> stringResource(
+        when (key.label) {
+            "symbols" -> R.string.key_symbols
+            "?123", "123?" -> R.string.key_numbers
+            else -> R.string.key_letters
+        }
+    )
+    KeyboardKeyRole.ENTER -> when (key.contentDescription) {
+        "Enter" -> stringResource(R.string.action_enter)
+        "Return" -> stringResource(R.string.action_return)
+        "Send" -> stringResource(R.string.action_send)
+        "Search" -> stringResource(R.string.action_search)
+        "Go" -> stringResource(R.string.action_go)
+        "Next" -> stringResource(R.string.action_next)
+        "Previous" -> stringResource(R.string.action_previous)
+        "Done" -> stringResource(R.string.action_done)
+        else -> key.contentDescription
+    }
+}
+
+private fun keyText(key: KeyboardKeyDefinition, spaceBar: SpaceBarLabel): String = when (key.role) {
+    KeyboardKeyRole.SPACE -> spaceBar.text
+    KeyboardKeyRole.ENTER -> key.contentDescription
+    KeyboardKeyRole.LAYOUT_SWITCH -> when (key.label) {
+        "symbols" -> "=\\<"
+        "123?" -> "?123"
+        "?ABC", "numbers" -> "ABC"
+        else -> key.label
+    }
+    else -> key.label
+}
+
+private fun keyFontSize(
+    key: KeyboardKeyDefinition,
+    text: String,
+    isPad: Boolean,
+    isLandscape: Boolean
+): TextUnit = when (key.role) {
+    KeyboardKeyRole.CHARACTER -> when {
+        isPad -> 24.sp
+        isLandscape -> 19.sp
+        else -> 22.sp
+    }
+    KeyboardKeyRole.SPACE -> 13.sp
+    else -> when {
+        text.length > 5 -> 12.sp
+        isLandscape -> 14.sp
+        else -> 15.sp
+    }
+}
 
 @Preview
 @Composable
-fun KeyboardPreview() {
-    val keyboardRows = KeyboardLayoutResolver.resolve(
-        com.terasumi.sellerkeyboard.ime.EditorSession.Inactive,
-        KeyboardState.SYMBOLS
-    ).rows
-    val myColor = LightKeyboardColors
-
+private fun KeyboardPreview() {
     Keyboard(
-        keyboardRows = keyboardRows,
+        keyboardRows = KeyboardLayoutResolver.resolve(EditorSession.Inactive, KeyboardState.NOCAPS).rows,
         keyboardState = KeyboardState.NOCAPS,
-        myColor = myColor,
+        myColor = LightKeyboardColors,
         isLandscape = false,
         onAction = {}
     )
@@ -523,17 +711,11 @@ fun KeyboardPreview() {
 
 @Preview(device = "spec:width=1280dp,height=800dp,dpi=480")
 @Composable
-fun KeyboardLandscapePreview() {
-    val keyboardRows = KeyboardLayoutResolver.resolve(
-        com.terasumi.sellerkeyboard.ime.EditorSession.Inactive,
-        KeyboardState.SYMBOLS
-    ).rows
-    val myColor = LightKeyboardColors
-
+private fun KeyboardLandscapePreview() {
     Keyboard(
-        keyboardRows = keyboardRows,
-        keyboardState = KeyboardState.NOCAPS,
-        myColor = myColor,
+        keyboardRows = KeyboardLayoutResolver.resolve(EditorSession.Inactive, KeyboardState.SYMBOLS).rows,
+        keyboardState = KeyboardState.SYMBOLS,
+        myColor = LightKeyboardColors,
         isLandscape = true,
         onAction = {}
     )

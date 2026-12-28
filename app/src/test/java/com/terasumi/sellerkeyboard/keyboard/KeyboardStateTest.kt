@@ -1,6 +1,6 @@
 package com.terasumi.sellerkeyboard.keyboard
 
-import org.junit.Assert.assertEquals
+import com.terasumi.sellerkeyboard.ime.EditorInfoPolicy
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,8 +10,6 @@ class KeyboardStateTest {
     // Mimic Android's InputType constants
     private val TYPE_CLASS_TEXT = 1
     private val TYPE_CLASS_NUMBER = 2
-    private val TYPE_CLASS_PHONE = 3
-    private val TYPE_CLASS_DATETIME = 4
 
     private val TYPE_TEXT_VARIATION_PASSWORD = 128
     private val TYPE_TEXT_VARIATION_VISIBLE_PASSWORD = 144
@@ -22,58 +20,33 @@ class KeyboardStateTest {
     fun testIsPasswordInputType_forPasswordFields_returnsTrue() {
         // Text password
         val textPasswordInputType = TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD
-        assertTrue(isPasswordInputType(textPasswordInputType))
+        assertTrue(EditorInfoPolicy.fromInputType(textPasswordInputType).isPasswordField)
 
         // Visible text password
         val visiblePasswordInputType = TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-        assertTrue(isPasswordInputType(visiblePasswordInputType))
+        assertTrue(EditorInfoPolicy.fromInputType(visiblePasswordInputType).isPasswordField)
 
         // Web password
         val webPasswordInputType = TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_WEB_PASSWORD
-        assertTrue(isPasswordInputType(webPasswordInputType))
+        assertTrue(EditorInfoPolicy.fromInputType(webPasswordInputType).isPasswordField)
 
         // Number password
         val numberPasswordInputType = TYPE_CLASS_NUMBER or TYPE_NUMBER_VARIATION_PASSWORD
-        assertTrue(isPasswordInputType(numberPasswordInputType))
+        assertTrue(EditorInfoPolicy.fromInputType(numberPasswordInputType).isPasswordField)
     }
 
     @Test
     fun testIsPasswordInputType_forNonPasswordFields_returnsFalse() {
         // Normal text
         val normalTextInputType = TYPE_CLASS_TEXT
-        assertFalse(isPasswordInputType(normalTextInputType))
+        assertFalse(EditorInfoPolicy.fromInputType(normalTextInputType).isPasswordField)
 
         // Email address
         val emailInputType = TYPE_CLASS_TEXT or 32 // TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-        assertFalse(isPasswordInputType(emailInputType))
+        assertFalse(EditorInfoPolicy.fromInputType(emailInputType).isPasswordField)
 
         // Normal number
         val normalNumberInputType = TYPE_CLASS_NUMBER
-        assertFalse(isPasswordInputType(normalNumberInputType))
-    }
-
-    @Test
-    fun testResolveKeyboardStateForInputType_forNumericFields_switchesToNumbers() {
-        val numberInput = TYPE_CLASS_NUMBER
-        val phoneInput = TYPE_CLASS_PHONE
-        val datetimeInput = TYPE_CLASS_DATETIME
-
-        assertEquals(KeyboardState.NUMBERS, resolveKeyboardStateForInputType(numberInput, KeyboardState.NOCAPS))
-        assertEquals(KeyboardState.NUMBERS, resolveKeyboardStateForInputType(phoneInput, KeyboardState.NOCAPS))
-        assertEquals(KeyboardState.NUMBERS, resolveKeyboardStateForInputType(datetimeInput, KeyboardState.NOCAPS))
-    }
-
-    @Test
-    fun testResolveKeyboardStateForInputType_forTextFields_keepsOrResetsCapsState() {
-        val textInput = TYPE_CLASS_TEXT
-
-        // If current state is CAPS, keep it
-        assertEquals(KeyboardState.CAPS, resolveKeyboardStateForInputType(textInput, KeyboardState.CAPS))
-
-        // If current state is NUMBERS (focused from previous field), reset to NOCAPS
-        assertEquals(KeyboardState.NOCAPS, resolveKeyboardStateForInputType(textInput, KeyboardState.NUMBERS))
-
-        // If current state is SYMBOLS, reset to NOCAPS
-        assertEquals(KeyboardState.NOCAPS, resolveKeyboardStateForInputType(textInput, KeyboardState.SYMBOLS))
+        assertFalse(EditorInfoPolicy.fromInputType(normalNumberInputType).isPasswordField)
     }
 }

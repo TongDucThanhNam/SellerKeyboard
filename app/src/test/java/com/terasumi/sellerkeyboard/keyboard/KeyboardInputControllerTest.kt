@@ -299,8 +299,6 @@ class KeyboardInputControllerTest {
                 inputType = inputType,
                 imeOptions = action,
                 initialCapsMode = if (initial.isEmpty()) 1 else 0,
-                selectionStart = initial.length,
-                selectionEnd = initial.length,
                 languageMode = KeyboardLanguageMode.VIETNAMESE_ENGLISH
             )
         )
@@ -359,8 +357,6 @@ class KeyboardInputControllerTest {
         override fun onTextChanged(session: EditorSession, query: CandidateQuery) {
             queries += query
         }
-
-        override fun onCompositionChanged(text: String) = Unit
 
         override fun pendingAutoCorrection(session: EditorSession) = correction
     }

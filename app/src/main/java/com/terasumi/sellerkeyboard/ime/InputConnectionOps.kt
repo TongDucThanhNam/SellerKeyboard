@@ -86,7 +86,8 @@ class InputConnectionOps(
         if (hasDeclaredAction && !noEnterAction && connection.performEditorAction(actionId)) {
             return true
         }
-        if (isMultiline && !noEnterAction) {
+        if (isMultiline) {
+            // A key event would mean "send" to chat boxes that run in a web view.
             return connection.commitText("\n", 1)
         }
         return sendEnterKey()
@@ -134,10 +135,28 @@ class InputConnectionOps(
         }
     }
 
-    fun previewDeleteBackward(graphemeCount: Int, cursorPosition: Int): Boolean {
+    /** Deletes the selection, or the word before the cursor with the spaces after it. */
+    fun deleteWordBackward(): Boolean {
+        val connection = connectionProvider() ?: return false
+        if (!connection.getSelectedText(0).isNullOrEmpty()) return connection.commitText("", 1)
+        val text = connection.getTextBeforeCursor(GRAPHEME_LOOKBEHIND_UTF16, 0)
+        if (text.isNullOrEmpty()) return false
+        val wordEnd = text.indexOfLast { !it.isWhitespace() } + 1
+        val wordStart = text.subSequence(0, wordEnd).indexOfLast(Char::isWhitespace) + 1
+        // A run longer than the lookbehind may start inside a surrogate pair.
+        val start = if (wordStart == 0 && Character.isLowSurrogate(text[0])) 1 else wordStart
+        return connection.deleteSurroundingText(text.length - start, 0)
+    }
+
+    fun previewDeleteBackward(
+        graphemeCount: Int,
+        cursorPosition: Int,
+        textBeforeCursor: CharSequence? = null
+    ): Boolean {
         if (graphemeCount <= 0 || cursorPosition < 0) return false
         val connection = connectionProvider() ?: return false
-        val text = connection.getTextBeforeCursor(DELETE_PREVIEW_LOOKBEHIND_UTF16, 0)
+        val text = textBeforeCursor
+            ?: connection.getTextBeforeCursor(DELETE_PREVIEW_LOOKBEHIND_UTF16, 0)
             ?: return false
         var remaining = text
         var utf16Length = 0

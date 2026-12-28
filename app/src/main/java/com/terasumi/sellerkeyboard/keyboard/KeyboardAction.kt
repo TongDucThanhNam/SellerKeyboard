@@ -13,6 +13,11 @@ sealed class KeyboardAction {
     ) : KeyboardAction()
     data class RestoreCursor(val position: Int) : KeyboardAction()
 
+    object DeleteWord : KeyboardAction()
+
+    /** Leaves the keys for the emoji panel; the editor is not touched. */
+    object OpenEmoji : KeyboardAction()
+
     /** The space-bar cursor drag ended; shift and suggestions should match the new position. */
     object FinishCursorMove : KeyboardAction()
     data class AcceptCandidate(

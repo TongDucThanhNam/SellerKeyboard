@@ -1,5 +1,7 @@
 package com.terasumi.sellerkeyboard.keyboard
 
+import android.text.InputType
+import androidx.compose.runtime.Immutable
 import com.terasumi.sellerkeyboard.ime.EditorSession
 import com.terasumi.sellerkeyboard.ime.EditorActionPresentation
 import com.terasumi.sellerkeyboard.ime.InputFieldKind
@@ -10,9 +12,11 @@ enum class KeyboardKeyRole {
     DELETE,
     SPACE,
     ENTER,
-    LAYOUT_SWITCH
+    LAYOUT_SWITCH,
+    EMOJI
 }
 
+@Immutable
 data class KeyboardKeyDefinition(
     val id: String,
     val label: String,
@@ -39,10 +43,12 @@ object KeyboardLayoutResolver {
             session.fieldKind == InputFieldKind.SIGNED_NUMBER -> SIGNED_NUMBER_LAYOUT
             session.fieldKind == InputFieldKind.SIGNED_DECIMAL -> SIGNED_NUMBER_LAYOUT
             session.fieldKind == InputFieldKind.DATE_TIME -> DATE_TIME_LAYOUT
+            session.fieldKind == InputFieldKind.PASSWORD && isNumberClass(session.inputType) -> PIN_LAYOUT
             state == KeyboardState.NUMBERS -> NUMBER_LAYOUT
             state == KeyboardState.SYMBOLS -> SYMBOL_LAYOUT
             session.fieldKind == InputFieldKind.EMAIL -> textLayout(state, EMAIL_BOTTOM_ROW, includeNumberRow)
             session.fieldKind == InputFieldKind.URI -> textLayout(state, URI_BOTTOM_ROW, includeNumberRow)
+            session.privacy.isSensitive -> textLayout(state, SENSITIVE_BOTTOM_ROW, includeNumberRow)
             else -> textLayout(state, DEFAULT_BOTTOM_ROW, includeNumberRow)
         }
 
@@ -101,6 +107,13 @@ object KeyboardLayoutResolver {
                 role = KeyboardKeyRole.ENTER,
                 action = KeyboardAction.Enter
             )
+            "emoji" -> KeyboardKeyDefinition(
+                id = stableId,
+                label = label,
+                contentDescription = "Emoji keyboard",
+                role = KeyboardKeyRole.EMOJI,
+                action = KeyboardAction.OpenEmoji
+            )
             "?123", "123?" -> switchKey(stableId, label, KeyboardState.NUMBERS)
             "symbols" -> switchKey(stableId, label, KeyboardState.SYMBOLS)
             "numbers", "?ABC" -> switchKey(stableId, label, KeyboardState.NOCAPS)
@@ -149,7 +162,11 @@ object KeyboardLayoutResolver {
         }
     }
 
-    private val DEFAULT_BOTTOM_ROW = listOf("?123", "@", ",", "space", ".", "enter")
+    private fun isNumberClass(inputType: Int): Boolean =
+        inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_NUMBER
+
+    private val DEFAULT_BOTTOM_ROW = listOf("?123", ",", "emoji", "space", ".", "enter")
+    private val SENSITIVE_BOTTOM_ROW = listOf("?123", "@", ",", "space", ".", "enter")
     private val EMAIL_BOTTOM_ROW = listOf("?123", "@", "space", ".", "enter")
     private val URI_BOTTOM_ROW = listOf("?123", "/", "space", ".", "enter")
 
@@ -165,24 +182,41 @@ object KeyboardLayoutResolver {
         listOf("123?", "%", "©", "®", "™", "✓", "[", "]", "delete"),
         listOf("?ABC", "<", "space", ">", "enter")
     )
+    // Four columns. "00" and "000" are there because Vietnamese prices end in them.
     private val INTEGER_LAYOUT = listOf(
-        listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"),
-        listOf("delete", "0", "enter")
+        listOf("1", "2", "3", "delete"),
+        listOf("4", "5", "6", "00"),
+        listOf("7", "8", "9", "000"),
+        listOf("0", "enter")
     )
     private val DECIMAL_LAYOUT = listOf(
-        listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"),
-        listOf("delete", "0", ".", "enter")
+        listOf("1", "2", "3", "delete"),
+        listOf("4", "5", "6", "00"),
+        listOf("7", "8", "9", "000"),
+        listOf("0", ".", "enter")
     )
     private val SIGNED_NUMBER_LAYOUT = listOf(
-        listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"),
-        listOf("-", "0", ".", "delete", "enter")
+        listOf("1", "2", "3", "delete"),
+        listOf("4", "5", "6", "-"),
+        listOf("7", "8", "9", "000"),
+        listOf("0", ".", "enter")
+    )
+    private val PIN_LAYOUT = listOf(
+        listOf("1", "2", "3"),
+        listOf("4", "5", "6"),
+        listOf("7", "8", "9"),
+        listOf("delete", "0", "enter")
     )
     private val PHONE_LAYOUT = listOf(
-        listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"),
-        listOf("+", "0", "#", "delete", "enter")
+        listOf("1", "2", "3", "delete"),
+        listOf("4", "5", "6", "space"),
+        listOf("7", "8", "9", "+"),
+        listOf("*", "0", "#", "enter")
     )
     private val DATE_TIME_LAYOUT = listOf(
-        listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"),
-        listOf("/", "0", ":", "delete", "enter")
+        listOf("1", "2", "3", "delete"),
+        listOf("4", "5", "6", "/"),
+        listOf("7", "8", "9", ":"),
+        listOf("-", "0", "space", "enter")
     )
 }

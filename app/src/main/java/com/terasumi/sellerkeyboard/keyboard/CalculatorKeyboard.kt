@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
+import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.Button
@@ -38,8 +38,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.terasumi.sellerkeyboard.R
-import com.terasumi.sellerkeyboard.keyboard.theme.LightKeyboardColors
 import com.terasumi.sellerkeyboard.keyboard.theme.KeyboardColors
+import com.terasumi.sellerkeyboard.keyboard.theme.LightKeyboardColors
 
 private enum class CalculatorButtonKind {
     Number,
@@ -283,7 +283,7 @@ private fun CalculatorActionButton(
         shape = RoundedCornerShape(if (metrics.buttonHeight < 52.dp) 16.dp else 18.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = if (emphasized) myColor.keyActionBackground else myColor.spaceBarBackground,
-            contentColor = myColor.iconColor,
+            contentColor = if (emphasized) myColor.onActionColor else myColor.iconColor,
             disabledContainerColor = if (emphasized) myColor.keyActionBackground.copy(alpha = 0.35f) else myColor.spaceBarBackground.copy(
                 alpha = 0.35f
             ),
@@ -347,17 +347,21 @@ private fun CalculatorCellButton(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
-            contentColor = myColor.iconColor
+            contentColor = if (button.kind == CalculatorButtonKind.Confirm) {
+                myColor.onActionColor
+            } else {
+                myColor.iconColor
+            }
         ),
-        shape = RoundedCornerShape(if (isLandscape) 14.dp else 16.dp),
+        shape = RoundedCornerShape(8.dp),
         contentPadding = PaddingValues(0.dp),
         modifier = modifier.height(metrics.buttonHeight)
     ) {
         when (button.action) {
             CalculatorAction.Backspace -> {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Backspace,
-                    contentDescription = "Backspace",
+                    imageVector = Icons.AutoMirrored.Outlined.Backspace,
+                    contentDescription = stringResource(R.string.key_delete),
                     modifier = Modifier.size(metrics.iconSize)
                 )
             }
@@ -365,7 +369,7 @@ private fun CalculatorCellButton(
             CalculatorAction.NewLine -> {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardReturn,
-                    contentDescription = "Enter",
+                    contentDescription = stringResource(R.string.action_enter),
                     modifier = Modifier.size(metrics.iconSize)
                 )
             }
@@ -373,7 +377,7 @@ private fun CalculatorCellButton(
             CalculatorAction.Clear -> {
                 Icon(
                     imageVector = Icons.Default.Clear,
-                    contentDescription = "Clear",
+                    contentDescription = stringResource(R.string.entry_clear),
                     modifier = Modifier.size(metrics.iconSize)
                 )
             }
@@ -395,9 +399,9 @@ private fun colorForButton(
     myColor: KeyboardColors
 ): Color {
     return when (button.kind) {
-        CalculatorButtonKind.Number -> myColor.spaceBarBackground.copy(alpha = 0.95f)
-        CalculatorButtonKind.Operator -> myColor.keyBackground.copy(alpha = 0.82f)
-        CalculatorButtonKind.Utility -> myColor.keyBackground.copy(alpha = 0.95f)
+        CalculatorButtonKind.Number -> myColor.spaceBarBackground
+        CalculatorButtonKind.Operator -> myColor.keyAltBackground
+        CalculatorButtonKind.Utility -> myColor.keyAltBackground
         CalculatorButtonKind.Danger -> MaterialTheme.colorScheme.error.copy(alpha = 0.24f)
         CalculatorButtonKind.Confirm -> myColor.keyActionBackground
     }
@@ -405,22 +409,22 @@ private fun colorForButton(
 
 private val LandscapeMetrics = CalculatorUiMetrics(
     panelCorner = 14.dp,
-    panelPadding = 12.dp,
-    rowSpacing = 8.dp,
-    cellSpacing = 6.dp,
-    buttonHeight = 64.dp,
-    actionHeight = 56.dp,
+    panelPadding = 6.dp,
+    rowSpacing = 4.dp,
+    cellSpacing = 4.dp,
+    buttonHeight = 40.dp,
+    actionHeight = 40.dp,
     valueFontSize = 16f,
     iconSize = 24.dp
 )
 
 private val PortraitMetrics = CalculatorUiMetrics(
     panelCorner = 16.dp,
-    panelPadding = 14.dp,
-    rowSpacing = 10.dp,
-    cellSpacing = 8.dp,
-    buttonHeight = 70.dp,
-    actionHeight = 58.dp,
+    panelPadding = 8.dp,
+    rowSpacing = 6.dp,
+    cellSpacing = 6.dp,
+    buttonHeight = 48.dp,
+    actionHeight = 44.dp,
     valueFontSize = 18f,
     iconSize = 26.dp
 )

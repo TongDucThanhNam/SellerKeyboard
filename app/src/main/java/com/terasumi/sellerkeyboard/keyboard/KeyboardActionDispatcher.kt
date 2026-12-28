@@ -36,6 +36,9 @@ internal class KeyboardActionDispatcher(
     /** True right after a picked candidate brought its own trailing space. */
     private var hasAutomaticSpace = false
 
+    /** Text in front of the cursor when a delete drag began. */
+    private var deletePreviewText: CharSequence? = null
+
     fun dispatch(
         action: KeyboardAction,
         keyboardState: KeyboardState,
@@ -71,6 +74,8 @@ internal class KeyboardActionDispatcher(
             hasAutomaticSpace = false
             lastSpaceTime = NEVER
         }
+
+        if (action !is KeyboardAction.PreviewDeleteBackward) deletePreviewText = null
 
         if (action !is KeyboardAction.Delete && action !is KeyboardAction.ApplyAutoCorrection) {
             autoCorrectionUndoTracker.clear()
@@ -147,9 +152,14 @@ internal class KeyboardActionDispatcher(
 
             is KeyboardAction.PreviewDeleteBackward -> {
                 commitTelexComposingIfEnabled()
+                // Growing the selection moves its start, so the text is only read once.
+                val text = deletePreviewText ?: inputConnectionOps
+                    .getTextBeforeCursor(DELETE_PREVIEW_LOOKBEHIND)
+                    ?.also { deletePreviewText = it }
                 inputConnectionOps.previewDeleteBackward(
                     graphemeCount = action.graphemeCount,
-                    cursorPosition = action.cursorPosition
+                    cursorPosition = action.cursorPosition,
+                    textBeforeCursor = text
                 )
             }
 
@@ -157,7 +167,12 @@ internal class KeyboardActionDispatcher(
                 inputConnectionOps.restoreCursor(action.position)
             }
 
-            KeyboardAction.FinishCursorMove -> Unit
+            KeyboardAction.DeleteWord -> {
+                commitTelexComposingIfEnabled()
+                inputConnectionOps.deleteWordBackward()
+            }
+
+            KeyboardAction.FinishCursorMove, KeyboardAction.OpenEmoji -> Unit
 
             is KeyboardAction.AcceptCandidate -> {
                 val replacement = action.text + " "
@@ -175,20 +190,20 @@ internal class KeyboardActionDispatcher(
 
             is KeyboardAction.ApplyAutoCorrection -> {
                 finishTelexAsShown()
+                val wordStart = cursorPosition() - action.original.length
                 val replacement = action.corrected + action.trailingText
                 val applied = inputConnectionOps.replaceBeforeCursor(
                     beforeUtf16Length = action.original.length,
                     replacement = replacement
                 )
                 if (applied) {
-                    val session = editorSessionProvider()
                     inputConnectionOps.notifyCorrection(
-                        offset = (session.selectionStart - action.original.length).coerceAtLeast(0),
+                        offset = wordStart,
                         oldText = action.original,
                         newText = action.corrected
                     )
                     autoCorrectionUndoTracker.record(
-                        sessionId = session.id,
+                        sessionId = editorSessionProvider().id,
                         original = action.original,
                         corrected = action.corrected,
                         trailingText = action.trailingText
@@ -209,7 +224,6 @@ internal class KeyboardActionDispatcher(
                     )
                 }
             }
-
 
             is KeyboardAction.ReplaceSelection -> {
                 commitTelexComposingIfEnabled()
@@ -236,9 +250,9 @@ internal class KeyboardActionDispatcher(
                 val now = nowMillis()
                 nextState = state.copy(
                     shiftMode = resolveShiftMode(
-                    current = state.shiftMode,
-                    timeSinceLastShift = now - lastShiftTapTime,
-                    doubleTapTimeoutMillis = doubleTapTimeoutMillis
+                        current = state.shiftMode,
+                        timeSinceLastShift = now - lastShiftTapTime,
+                        doubleTapTimeoutMillis = doubleTapTimeoutMillis
                     )
                 )
                 nextLastShiftTapTime = now
@@ -321,7 +335,7 @@ internal class KeyboardActionDispatcher(
     }
 
     private fun KeyboardAction.changesText(): Boolean = when (this) {
-        KeyboardAction.Shift, is KeyboardAction.SwitchState -> false
+        KeyboardAction.Shift, KeyboardAction.OpenEmoji, is KeyboardAction.SwitchState -> false
         else -> true
     }
 
@@ -348,6 +362,7 @@ internal class KeyboardActionDispatcher(
         const val NEVER = -1L
         const val DOUBLE_SPACE_TIMEOUT_MS = 1_100L
         const val MAX_RESUMED_WORD = 10
+        const val DELETE_PREVIEW_LOOKBEHIND = 256
         val ATTACHES_TO_PREVIOUS_WORD = setOf(".", ",", "!", "?", ":", ";", ")", "…")
     }
 }

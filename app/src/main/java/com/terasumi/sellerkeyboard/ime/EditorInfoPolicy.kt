@@ -1,7 +1,6 @@
 package com.terasumi.sellerkeyboard.ime
 
 import android.text.InputType
-import com.terasumi.sellerkeyboard.keyboard.KeyboardState
 
 data class EditorInfoPolicy(
     val inputType: Int,
@@ -48,16 +47,6 @@ data class EditorInfoPolicy(
     val canShowClipboard: Boolean = privacy.canOfferClipboard
     val canUseVoiceTyping: Boolean = isTextField && privacy.canUseVoice
     val canUseInlineAutofill: Boolean = privacy.canUseInlineAutofill
-
-    fun resolveKeyboardState(currentState: KeyboardState): KeyboardState {
-        return if (isNumericField) {
-            KeyboardState.NUMBERS
-        } else if (currentState == KeyboardState.NUMBERS || currentState == KeyboardState.SYMBOLS) {
-            KeyboardState.NOCAPS
-        } else {
-            currentState
-        }
-    }
 
     companion object {
         fun fromInputType(

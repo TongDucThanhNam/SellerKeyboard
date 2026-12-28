@@ -30,8 +30,8 @@ fun EditorCompletionBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+            .height(KEYBOARD_STRIP_HEIGHT)
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

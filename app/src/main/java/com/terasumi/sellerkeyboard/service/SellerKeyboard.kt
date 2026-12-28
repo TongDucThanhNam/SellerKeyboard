@@ -8,22 +8,21 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.media.AudioManager
 import android.net.Uri
 import androidx.core.net.toUri
 import android.os.Build
 import android.os.Bundle
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.util.Log
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
 import android.view.inputmethod.InputMethodSubtype
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.CompletionInfo
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.content.FileProvider
 import androidx.core.content.ContextCompat
 import androidx.core.view.inputmethod.InputConnectionCompat
@@ -50,7 +49,6 @@ import com.terasumi.sellerkeyboard.clipboard.ClipboardRepository
 import com.terasumi.sellerkeyboard.clipboard.SQLiteClipboardStore
 import com.terasumi.sellerkeyboard.database.DatabaseHelper
 import com.terasumi.sellerkeyboard.ime.EditorInfoPolicy
-import com.terasumi.sellerkeyboard.ime.EditorCapsModeRequest
 import com.terasumi.sellerkeyboard.ime.AuthenticationFieldDetector
 import com.terasumi.sellerkeyboard.ime.EditorSession
 import com.terasumi.sellerkeyboard.ime.EditorSessionCoordinator
@@ -58,20 +56,26 @@ import com.terasumi.sellerkeyboard.ime.ActiveImeSurface
 import com.terasumi.sellerkeyboard.ime.ContextStripSource
 import com.terasumi.sellerkeyboard.ime.EditorSessionRequest
 import com.terasumi.sellerkeyboard.ime.EditorSessionResolver
+import com.terasumi.sellerkeyboard.ime.EditorTextTracker
 import com.terasumi.sellerkeyboard.ime.InputConnectionOps
 import com.terasumi.sellerkeyboard.ime.RichContentDecision
 import com.terasumi.sellerkeyboard.ime.RichContentPolicy
 import com.terasumi.sellerkeyboard.keyboard.KeyboardContentView
+import com.terasumi.sellerkeyboard.keyboard.KeyboardHost
+import com.terasumi.sellerkeyboard.keyboard.KeyboardInputController
 import com.terasumi.sellerkeyboard.keyboard.KeyboardRuntimeCoordinator
 import com.terasumi.sellerkeyboard.keyboard.KeyboardRuntimeState
+import com.terasumi.sellerkeyboard.keyboard.TypingObserver
+import com.terasumi.sellerkeyboard.keyboard.TypingOptions
+import com.terasumi.sellerkeyboard.keyboard.openKeyboardSettings
 import com.terasumi.sellerkeyboard.settings.KeyboardSettingsRepository
 import com.terasumi.sellerkeyboard.settings.KeyboardPreferences
 import com.terasumi.sellerkeyboard.settings.KeyboardLanguageMode
+import com.terasumi.sellerkeyboard.suggestion.AutoCorrectionDecision
 import com.terasumi.sellerkeyboard.suggestion.CandidateController
 import com.terasumi.sellerkeyboard.suggestion.CandidateQuery
 import com.terasumi.sellerkeyboard.suggestion.LocalCandidateEngine
 import com.terasumi.sellerkeyboard.suggestion.SharedPreferencesPersonalDictionary
-import com.terasumi.sellerkeyboard.suggestion.TokenContextParser
 import com.terasumi.sellerkeyboard.translation.MlKitTranslationController
 import com.terasumi.sellerkeyboard.translation.TranslationState
 import com.terasumi.sellerkeyboard.profile.AppProfileResolver
@@ -82,6 +86,7 @@ import com.terasumi.sellerkeyboard.performance.AndroidPerformanceTracer
 import com.terasumi.sellerkeyboard.seller.SellerShortcutController
 import com.terasumi.sellerkeyboard.seller.ProductImageSourcePolicy
 import com.terasumi.sellerkeyboard.database.SellerReplyTemplateDao
+import com.terasumi.sellerkeyboard.vietnamese.TonePlacement
 import com.terasumi.sellerkeyboard.voice.AndroidSpeechRecognizerRepository
 import com.terasumi.sellerkeyboard.voice.VoiceTypingController
 import com.terasumi.sellerkeyboard.voice.VoiceTypingState
@@ -110,6 +115,14 @@ internal data class ImeFieldScopedStateSnapshot(
     val clipboardObservedChangeCount: Long,
     val voiceIdle: Boolean,
     val translationIdle: Boolean
+)
+
+private data class ActiveSettings(
+    val preferences: KeyboardPreferences = KeyboardPreferences(),
+    val isVietnameseOn: Boolean = true,
+    val isClipboardHistoryOn: Boolean = false,
+    val isVoiceTypingOn: Boolean = false,
+    val isAutofillOn: Boolean = false
 )
 
 class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, SavedStateRegistryOwner {
@@ -166,7 +179,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
     private val sellerShortcutControllerDelegate = lazy {
         val dao = SellerReplyTemplateDao(DatabaseHelper(this))
         SellerShortcutController(serviceScope) { query ->
-            val session = currentEditorSessionState.value
+            val session = this.session
             dao.listActive(
                 query = query,
                 limit = 20,
@@ -197,25 +210,103 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
     }
     private val textCandidateController by textCandidateControllerDelegate
 
-    val currentInputTypeState = androidx.compose.runtime.mutableIntStateOf(0)
     private val editorSessionCoordinator = EditorSessionCoordinator()
     private val keyboardRuntimeCoordinator = KeyboardRuntimeCoordinator()
-    val currentEditorSessionState get() = editorSessionCoordinator.state
+    private val session: EditorSession get() = editorSessionCoordinator.state.value
     private var nextEditorSessionId = 0L
 
-    private val vibrator: Vibrator? by lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            getSystemService(VibratorManager::class.java)?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        }
+    private val editorTextTracker = EditorTextTracker()
+    private val inputConnectionOps =
+        InputConnectionOps.fromInputConnection(editorTextTracker) { currentInputConnection }
+    private val keyFeedback by lazy { KeyFeedback(this) }
+    private var settingsSubscription: AutoCloseable? = null
+    private var isInputViewVisible = false
+
+    /** Settings are read when a field opens and when one changes, never on a key press. */
+    private val settings = mutableStateOf(ActiveSettings())
+
+    private val inputController by lazy {
+        KeyboardInputController(
+            inputConnectionOps = inputConnectionOps,
+            textTracker = editorTextTracker,
+            runtime = keyboardRuntimeCoordinator,
+            sessionProvider = { session },
+            options = object : TypingOptions {
+                override val isVietnameseOn: Boolean get() = settings.value.isVietnameseOn
+                override val tonePlacement: TonePlacement
+                    get() = if (settings.value.preferences.modernTonePlacement) {
+                        TonePlacement.MODERN
+                    } else {
+                        TonePlacement.CLASSIC
+                    }
+                override val isDoubleSpacePeriodOn: Boolean
+                    get() = settings.value.preferences.doubleSpacePeriod
+            },
+            observer = object : TypingObserver {
+                override fun onTextChanged(session: EditorSession, query: CandidateQuery) {
+                    if (session.privacy.canOfferCandidates) {
+                        textCandidateController.request(session.id, query)
+                    }
+                    sellerShortcutController.request(
+                        sessionId = session.id,
+                        token = query.currentToken,
+                        isSensitive = !session.privacy.canUseSellerTools
+                    )
+                }
+
+                override fun pendingAutoCorrection(session: EditorSession): AutoCorrectionDecision? =
+                    textCandidateController.state.value
+                        .takeIf { it.sessionId == session.id }
+                        ?.autoCorrection
+            },
+            isKeyboardVisible = { isInputViewVisible },
+            doubleTapTimeoutMillis = ViewConfiguration.getDoubleTapTimeout().toLong()
+        )
     }
 
+    private val keyboardHost = object : KeyboardHost {
+        override val session: EditorSession get() = this@SellerKeyboard.session
+        override val runtime: KeyboardRuntimeState get() = keyboardRuntimeCoordinator.state.value
+        override val preferences: KeyboardPreferences get() = settings.value.preferences
+        override val isVietnameseOn: Boolean get() = settings.value.isVietnameseOn
+        override val isClipboardHistoryOn: Boolean get() = settings.value.isClipboardHistoryOn
+        override val isVoiceTypingOn: Boolean get() = settings.value.isVoiceTypingOn
+        override val isAutofillOn: Boolean get() = settings.value.isAutofillOn
+
+        override val input: KeyboardInputController get() = inputController
+        override val clipboard: ClipboardRepository get() = clipboardHistoryRepository
+        override val candidates: CandidateController get() = textCandidateController
+        override val completions: EditorCompletionController get() = editorCompletionController
+        override val autofill: InlineAutofillController<View> get() = inlineAutofillController
+        override val shortcuts: SellerShortcutController get() = sellerShortcutController
+        override val voice: VoiceTypingController get() = voiceTypingController
+        override val translation: MlKitTranslationController get() = translationController
+
+        override fun toggleVietnamese() {
+            if (session.languageMode != KeyboardLanguageMode.VIETNAMESE_ENGLISH) return
+            playKeyFeedback()
+            inputController.finishComposing()
+            settingsRepository.vietnameseInputEnabled = !isVietnameseOn
+            refreshSettings()
+        }
+
+        override fun playKeyFeedback() = keyFeedback.play(preferences)
+        override fun showSurface(surface: ActiveImeSurface) = updateActiveSurface(surface)
+        override fun reportStripSource(source: ContextStripSource) =
+            editorSessionCoordinator.updateCandidateSource(source)
+        override fun commitCompletion(item: EditorCompletionItem) {
+            commitEditorCompletion(item)
+        }
+        override fun commitProductImage(imageUrl: String, fallbackText: String) {
+            inputController.finishComposing()
+            doCommitContent(imageUrl, fallbackText)
+        }
+        override fun openSettings() = openKeyboardSettings()
+    }
 
     override fun onCreateInputView(): View {
-        val view = KeyboardContentView(this)
-        view.setViewCompositionStrategy(androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnLifecycleDestroyed(this))
+        val view = KeyboardContentView(this, keyboardHost)
+        view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(this))
 
         // Set tree owners on the *window's decor view* so that Compose's
         // upward ViewTree walk always finds them, even from ancestor
@@ -236,27 +327,34 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        nextEditorSessionId += 1
-        keyboardRuntimeCoordinator.reset()
-        editorSessionCoordinator.start(resolveEditorSession(attribute, nextEditorSessionId))
-        currentInputTypeState.intValue = attribute?.inputType ?: 0
-        invalidateFieldScopedState()
-    }
-    private val audioManager: AudioManager? by lazy {
-        getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        val previousSurface = session.activeSurface
+        startSession(attribute, keepSurface = restarting)
+        if (restarting) updateActiveSurface(previousSurface)
     }
 
-    override fun onStartInputView(info: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
-        super.onStartInputView(info, restarting)
-        currentInputTypeState.intValue = info?.inputType ?: 0
-        if (currentEditorSessionState.value == EditorSession.Inactive) {
-            nextEditorSessionId += 1
-            editorSessionCoordinator.start(resolveEditorSession(info, nextEditorSessionId))
-        }
+    private fun startSession(info: EditorInfo?, keepSurface: Boolean) {
         invalidateFieldScopedState()
-        val policy = currentEditorInfoPolicy()
-        seedInitialCandidates(info, currentEditorSessionState.value)
-        if (policy.canShowClipboard) {
+        nextEditorSessionId += 1
+        editorTextTracker.start(
+            selectionStart = info?.initialSelStart ?: -1,
+            selectionEnd = info?.initialSelEnd ?: -1,
+            textBeforeCursor = if (info != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                info.getInitialTextBeforeCursor(INITIAL_CONTEXT_UTF16, 0)
+            } else {
+                null
+            }
+        )
+        editorSessionCoordinator.start(resolveEditorSession(info, nextEditorSessionId))
+        refreshSettings()
+        inputController.startSession(keepSurface)
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        isInputViewVisible = true
+        if (session.id == 0L) startSession(info, keepSurface = false)
+        inputController.refresh()
+        if (currentEditorInfoPolicy().canShowClipboard) {
             activeClipboardReader.start()
             clipboardHistoryRepository.refresh()
         } else if (activeClipboardReaderDelegate.isInitialized()) {
@@ -264,36 +362,18 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         }
     }
 
-    private fun seedInitialCandidates(info: EditorInfo?, session: EditorSession) {
-        if (info == null || session.id == 0L || !session.privacy.canOfferCandidates) return
-        val initialText = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            info.getInitialTextBeforeCursor(INITIAL_CONTEXT_UTF16, 0)
-        } else {
-            currentInputConnection?.getTextBeforeCursor(INITIAL_CONTEXT_UTF16, 0)
-        }
-        val context = TokenContextParser.parse(initialText)
-        if (context.currentToken.isBlank() && context.previousToken.isNullOrBlank()) return
-        textCandidateController.request(
-            sessionId = session.id,
-            query = CandidateQuery(
-                currentToken = context.currentToken,
-                previousToken = context.previousToken,
-                isSensitive = false
-            )
-        )
-    }
-
     override fun onFinishInputView(finishingInput: Boolean) {
+        isInputViewVisible = false
+        // The framework ends the composing region here, so Telex has to let go of the word too.
+        inputController.finishComposing()
         invalidateFieldScopedState()
         super.onFinishInputView(finishingInput)
-        currentInputTypeState.intValue = 0
     }
 
     override fun onFinishInput() {
         editorSessionCoordinator.finish()
         keyboardRuntimeCoordinator.reset()
         invalidateFieldScopedState()
-        currentInputTypeState.intValue = 0
         super.onFinishInput()
     }
 
@@ -313,14 +393,14 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
             candidatesStart,
             candidatesEnd
         )
-        val session = currentEditorSessionState.value
-        if (session.id == 0L) {
-            return
-        }
-        val capsMode = createInputConnectionOps().getCursorCapsMode(
-            EditorCapsModeRequest.fromInputType(session.inputType)
+        if (session.id == 0L) return
+        inputController.onSelectionReported(
+            oldStart = oldSelStart,
+            oldEnd = oldSelEnd,
+            newStart = newSelStart,
+            newEnd = newSelEnd,
+            hasComposingRegion = candidatesStart in 0 until candidatesEnd
         )
-        editorSessionCoordinator.updateSelection(newSelStart, newSelEnd, capsMode)
     }
 
     override fun onCurrentInputMethodSubtypeChanged(newSubtype: InputMethodSubtype?) {
@@ -332,11 +412,33 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
                 KeyboardLanguageMode.VIETNAMESE
             else -> KeyboardLanguageMode.VIETNAMESE_ENGLISH
         }
+        refreshSettings()
+    }
+
+    private fun refreshSettings() {
+        val preferences = activePreferences(session.activeProfileId)
+        settings.value = ActiveSettings(
+            preferences = preferences,
+            isVietnameseOn = settingsRepository.vietnameseInputEnabled,
+            isClipboardHistoryOn = settingsRepository.clipboardHistoryEnabled,
+            isVoiceTypingOn = settingsRepository.voiceTypingEnabled,
+            isAutofillOn = settingsRepository.inlineAutofillEnabled
+        )
+        if (session.languageMode != preferences.languageMode) {
+            inputController.finishComposing()
+            editorSessionCoordinator.updateLanguageMode(preferences.languageMode)
+        }
+    }
+
+    private fun activePreferences(profileId: String): KeyboardPreferences {
+        val base = settingsRepository.snapshot()
+        if (profileId == KeyboardProfile.Global.id) return base
+        return appProfileStore.profiles().firstOrNull { it.id == profileId }?.applyTo(base) ?: base
     }
 
     override fun onDisplayCompletions(completions: Array<out CompletionInfo>?) {
         super.onDisplayCompletions(completions)
-        val session = currentEditorSessionState.value
+        val session = this.session
         if (session.privacy.isSensitive) {
             editorCompletionController.clear()
         } else {
@@ -389,14 +491,11 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         return true
     }
 
-    fun getCurrentView(): View {
-        return KeyboardContentView(this)
-    }
-
     override fun onCreate() {
         super.onCreate()
         activeInstanceReference = WeakReference(this)
         savedStateRegistryController.performRestore(null)
+        settingsSubscription = settingsRepository.observe(::refreshSettings)
     }
 
     val imeLanguage: String
@@ -426,11 +525,11 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         fallbackText: String,
         allowTestSource: Boolean
     ) {
-        val session = currentEditorSessionState.value
+        val session = this.session
         val sessionId = session.id
         fun commitFallbackIfCurrent() {
-            if (currentEditorSessionState.value.id == sessionId) {
-                createInputConnectionOps().commitText(fallbackText)
+            if (session.id == sessionId) {
+                inputConnectionOps.commitText(fallbackText)
             }
         }
         if (!isAllowedProductImageLoadSource(imageUrl, allowTestSource)) {
@@ -483,7 +582,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
                             ClipDescription("Seller product image", arrayOf(IMAGE_MIME_TYPE)),
                             null
                         )
-                        val committed = currentEditorSessionState.value.id == sessionId &&
+                        val committed = session.id == sessionId &&
                             InputConnectionCompat.commitContent(
                                 currentInputConnection,
                                 currentInputEditorInfo,
@@ -536,32 +635,12 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         }.getOrDefault(false)
     }
 
-    fun isKeyHapticEnabled(): Boolean {
-        return settingsRepository.hapticEnabled
-    }
-
-    fun setKeyHapticEnabled(enabled: Boolean) {
-        settingsRepository.hapticEnabled = enabled
-    }
-
-    fun isVietnameseInputEnabled(): Boolean {
-        return settingsRepository.vietnameseInputEnabled
-    }
-
-    fun setVietnameseInputEnabled(enabled: Boolean) {
-        settingsRepository.vietnameseInputEnabled = enabled
-    }
-
     fun isClipboardHistoryEnabled(): Boolean {
         return settingsRepository.clipboardHistoryEnabled
     }
 
     fun clipboardRepository(): ClipboardRepository {
         return clipboardHistoryRepository
-    }
-
-    fun isVoiceTypingEnabled(): Boolean {
-        return settingsRepository.voiceTypingEnabled
     }
 
     fun voiceTypingController(): VoiceTypingController {
@@ -576,22 +655,11 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         }
     }
 
-    fun isInlineAutofillEnabled(): Boolean {
-        return settingsRepository.inlineAutofillEnabled
-    }
-
     fun inlineAutofillController(): InlineAutofillController<View> {
         return inlineAutofillController
     }
 
-    fun keyboardPreferences(): KeyboardPreferences {
-        val base = settingsRepository.snapshot()
-        val activeProfileId = currentEditorSessionState.value.activeProfileId
-        if (activeProfileId == KeyboardProfile.Global.id) return base
-        val activeProfile = appProfileStore.profiles().firstOrNull { it.id == activeProfileId }
-            ?: return base
-        return activeProfile.applyTo(base)
-    }
+    fun keyboardPreferences(): KeyboardPreferences = settings.value.preferences
 
     override fun onEvaluateFullscreenMode(): Boolean = false
 
@@ -601,38 +669,32 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
 
     fun translationController(): MlKitTranslationController = translationController
 
-    fun sellerShortcutController(): SellerShortcutController = sellerShortcutController
-
-    fun commitEditorCompletion(item: EditorCompletionItem): Boolean {
-        val session = currentEditorSessionState.value
-        if (session.id == 0L || session.privacy.isSensitive) return false
-        val committed = currentInputConnection?.commitCompletion(item.completionInfo) ?: false
-        return committed || createInputConnectionOps().commitText(item.text)
-    }
-
-    fun createInputConnectionOps(): InputConnectionOps {
-        return InputConnectionOps.fromInputConnection { currentInputConnection }
+    private fun commitEditorCompletion(item: EditorCompletionItem) {
+        if (session.id == 0L || session.privacy.isSensitive) return
+        inputController.finishComposing()
+        if (currentInputConnection?.commitCompletion(item.completionInfo) == true) {
+            // The editor decides what a completion replaces.
+            editorTextTracker.forget()
+        } else {
+            inputConnectionOps.commitText(item.text)
+        }
     }
 
     fun currentEditorInfoPolicy(): EditorInfoPolicy {
-        val session = currentEditorSessionState.value
+        val session = this.session
         return if (session.id != 0L) {
             EditorInfoPolicy(inputType = session.inputType, privacy = session.privacy)
         } else {
-            EditorInfoPolicy.fromInputType(currentInputEditorInfo?.inputType ?: currentInputTypeState.intValue)
+            EditorInfoPolicy.fromInputType(currentInputEditorInfo?.inputType ?: 0)
         }
     }
 
     fun currentEditorSession(): EditorSession {
-        return currentEditorSessionState.value
-    }
-
-    fun keyboardRuntimeState(): androidx.compose.runtime.MutableState<KeyboardRuntimeState> {
-        return keyboardRuntimeCoordinator.state
+        return session
     }
 
     fun updateActiveSurface(surface: ActiveImeSurface) {
-        val allowedSurface = if (currentEditorSessionState.value.privacy.isSensitive) {
+        val allowedSurface = if (session.privacy.isSensitive) {
             ActiveImeSurface.KEYBOARD
         } else {
             surface
@@ -640,21 +702,8 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         editorSessionCoordinator.updateSurface(allowedSurface)
     }
 
-    fun updateCandidateSource(source: ContextStripSource) {
-        editorSessionCoordinator.updateCandidateSource(source)
-    }
-
-    fun updateCompositionState(text: String) {
-        val cursor = currentEditorSessionState.value.selectionEnd.coerceAtLeast(0)
-        editorSessionCoordinator.updateComposition(
-            text = text,
-            start = (cursor - text.length).coerceAtLeast(0),
-            end = cursor
-        )
-    }
-
     internal fun fieldScopedStateSnapshot(): ImeFieldScopedStateSnapshot {
-        val session = currentEditorSessionState.value
+        val session = this.session
         return ImeFieldScopedStateSnapshot(
             sessionId = session.id,
             isSensitive = session.privacy.isSensitive,
@@ -713,11 +762,6 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
             profiles = appProfileStore.profiles(),
             bindings = appProfileStore.bindings()
         )
-        val activePreferences = if (activeProfile.id == KeyboardProfile.Global.id) {
-            settingsRepository.snapshot()
-        } else {
-            activeProfile.applyTo(settingsRepository.snapshot())
-        }
         return EditorSessionResolver.resolve(
             EditorSessionRequest(
                 id = sessionId,
@@ -727,13 +771,11 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
                 actionLabel = info.actionLabel?.toString(),
                 hasCustomActionLabel = info.actionLabel != null,
                 initialCapsMode = info.initialCapsMode,
-                selectionStart = info.initialSelStart,
-                selectionEnd = info.initialSelEnd,
                 packageName = info.packageName.orEmpty(),
                 activeProfileId = activeProfile.id,
                 activeProfileName = activeProfile.name,
                 preferredReplyPackId = activeProfile.preferredReplyPackId,
-                languageMode = activePreferences.languageMode,
+                languageMode = activePreferences(activeProfile.id).languageMode,
                 supportedMimeTypes = info.contentMimeTypes?.toSet().orEmpty(),
                 isAuthenticationValue = AuthenticationFieldDetector.isAuthenticationValue(
                     info.hintText,
@@ -745,34 +787,9 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         )
     }
 
-    fun performKeyHapticFeedback() {
-        if (settingsRepository.soundEnabled) {
-            audioManager?.playSoundEffect(
-                AudioManager.FX_KEYPRESS_STANDARD,
-                settingsRepository.soundVolume
-            )
-        }
-        if (!isKeyHapticEnabled()) {
-            return
-        }
-        val targetVibrator = vibrator ?: return
-        if (!targetVibrator.hasVibrator()) {
-            return
-        }
-
-        try {
-            targetVibrator.vibrate(
-                VibrationEffect.createOneShot(
-                    HAPTIC_DURATION_MS,
-                    settingsRepository.hapticStrength
-                )
-            )
-        } catch (_: SecurityException) {
-            // Ignore when device policy blocks haptics for current user/profile.
-        }
-    }
-
     override fun onDestroy() {
+        settingsSubscription?.close()
+        keyFeedback.close()
         if (activeClipboardReaderDelegate.isInitialized()) activeClipboardReader.stop()
         if (inlineAutofillControllerDelegate.isInitialized()) inlineAutofillController.clear()
         editorCompletionController.clear()
@@ -809,7 +826,6 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
 
         internal fun activeInstanceForTests(): SellerKeyboard? = activeInstanceReference?.get()
 
-        private const val HAPTIC_DURATION_MS = 12L
         private const val INITIAL_CONTEXT_UTF16 = 128
         private const val MAX_SHARED_PRODUCT_CACHE_FILES = 5
         private const val DEBUG_REMOTE_IMAGE_TEST_PORT = 18080

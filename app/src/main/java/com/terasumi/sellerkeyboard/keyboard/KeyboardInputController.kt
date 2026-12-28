@@ -27,7 +27,6 @@ internal interface TypingOptions {
 /** Work that follows a key press but must never delay it. */
 internal interface TypingObserver {
     fun onTextChanged(session: EditorSession, query: CandidateQuery)
-    fun onCompositionChanged(text: String)
     fun pendingAutoCorrection(session: EditorSession): AutoCorrectionDecision?
 }
 
@@ -72,13 +71,19 @@ internal class KeyboardInputController(
 
     val composingText: String get() = telex.composingText
 
-    /** Cursor position to use as a gesture's starting point, or -1 when it is unknown. */
     val cursorPosition: Int
         get() = if (textTracker.isSelectionKnown) textTracker.selectionEnd else -1
 
+    /** Ends the word being typed and returns where a cursor drag starts, or -1 when unknown. */
+    fun beginCursorGesture(): Int {
+        finishComposing()
+        return cursorPosition
+    }
+
+    fun selectedText(): String = inputConnectionOps.getSelectedText()?.toString().orEmpty()
+
     fun startSession(keepSurface: Boolean) {
         telex.resetComposing()
-        observer.onCompositionChanged("")
         lastShiftTapTime = 0L
         correctedWord = null
         rejectedCorrection = null
@@ -98,6 +103,13 @@ internal class KeyboardInputController(
         runtime.update(KeyboardRuntimeState(shiftMode = shift, surface = surface))
     }
 
+    /** Brings Shift and the suggestions up to date with the text around the cursor. */
+    fun refresh() {
+        val session = sessionProvider()
+        runtime.update(runtime.state.value.withAutomaticShift(session))
+        requestSuggestions(session)
+    }
+
     fun perform(action: KeyboardAction) {
         val session = sessionProvider()
         if (action == KeyboardAction.Delete && correctedWord != null) rejectedCorrection = correctedWord
@@ -109,7 +121,6 @@ internal class KeyboardInputController(
             lastShiftTapTime = lastShiftTapTime
         )
         lastShiftTapTime = result.lastShiftTapTime
-        observer.onCompositionChanged(telex.composingText)
         if (!action.editsText()) {
             runtime.update(result.state)
             return
@@ -122,7 +133,6 @@ internal class KeyboardInputController(
     fun finishComposing() {
         if (!telex.isComposing) return
         telex.commitComposing()
-        observer.onCompositionChanged("")
     }
 
     fun onSelectionReported(
@@ -139,13 +149,9 @@ internal class KeyboardInputController(
             // user has moved away from, or bring back a message that was just sent.
             telex.resetComposing()
             if (hasComposingRegion) inputConnectionOps.finishComposingText()
-            observer.onCompositionChanged("")
         }
         // Both of these read the text around the cursor; nobody needs that while hidden.
-        if (!isKeyboardVisible()) return
-        val session = sessionProvider()
-        runtime.update(runtime.state.value.withAutomaticShift(session))
-        requestSuggestions(session)
+        if (isKeyboardVisible()) refresh()
     }
 
     private fun isTelexActive(): Boolean {
@@ -196,6 +202,7 @@ internal class KeyboardInputController(
 
     private fun KeyboardAction.editsText(): Boolean = when (this) {
         KeyboardAction.Shift,
+        KeyboardAction.OpenEmoji,
         is KeyboardAction.SwitchState,
         is KeyboardAction.MoveCursorTo,
         is KeyboardAction.PreviewDeleteBackward,

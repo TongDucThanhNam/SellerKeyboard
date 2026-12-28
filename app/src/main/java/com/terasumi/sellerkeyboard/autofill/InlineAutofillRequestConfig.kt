@@ -4,8 +4,8 @@ import kotlin.math.roundToInt
 
 object InlineAutofillRequestConfig {
     const val MAX_SUGGESTION_COUNT = 3
-    const val BAR_HEIGHT_PORTRAIT_DP = 52
-    const val BAR_HEIGHT_LANDSCAPE_DP = 52
+    const val BAR_HEIGHT_PORTRAIT_DP = 48
+    const val BAR_HEIGHT_LANDSCAPE_DP = 48
 
     private const val MIN_WIDTH_DP = 112
     private const val MIN_HEIGHT_PORTRAIT_DP = 48

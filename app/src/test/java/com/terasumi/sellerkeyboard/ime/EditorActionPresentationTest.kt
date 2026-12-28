@@ -29,4 +29,14 @@ class EditorActionPresentationTest {
         val session = EditorSession.Inactive.copy(actionId = 42, actionLabel = "Publish draft")
         assertEquals("Publish draft", EditorActionPresentation.contentDescription(session))
     }
+
+    @Test
+    fun noEnterAction_isALineBreakWhateverActionIsDeclared() {
+        val chatBox = EditorSession.Inactive.copy(
+            actionId = EditorInfo.IME_ACTION_SEND,
+            isMultiline = true,
+            noEnterAction = true
+        )
+        assertEquals("Enter", EditorActionPresentation.contentDescription(chatBox))
+    }
 }

@@ -3,8 +3,11 @@ package com.terasumi.sellerkeyboard.keyboard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -19,7 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.terasumi.sellerkeyboard.R
 import com.terasumi.sellerkeyboard.translation.MlKitTranslationController
 import com.terasumi.sellerkeyboard.translation.TranslationDirection
 import com.terasumi.sellerkeyboard.translation.TranslationState
@@ -53,18 +58,18 @@ fun TranslationKeyboard(
 
     if (draftEditing) {
         Column(
-            modifier = modifier.fillMaxWidth().padding(10.dp),
+            modifier = modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             InImeTextField(
                 value = draft,
-                label = "Selected or drafted text",
-                accessibilityLabel = "Translation draft text",
+                label = stringResource(R.string.translate_draft),
+                accessibilityLabel = stringResource(R.string.translate_draft),
                 onClick = {},
                 modifier = Modifier.fillMaxWidth()
             )
             CompactInImeTextKeypad(
-                value = draft,
+                value = { draft },
                 onValueChange = { draft = it },
                 onDone = { draftEditing = false }
             )
@@ -73,7 +78,10 @@ fun TranslationKeyboard(
     }
 
     Column(
-        modifier = modifier.fillMaxWidth().padding(10.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -99,8 +107,8 @@ fun TranslationKeyboard(
         }
         when (val current = state) {
             is TranslationState.Preview -> {
-                Text("Original: ${current.original}")
-                Text("Translation: ${current.translated}")
+                Text(stringResource(R.string.translate_original, current.original))
+                Text(stringResource(R.string.translate_result, current.translated))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
@@ -113,7 +121,7 @@ fun TranslationKeyboard(
                             controller.clearPreview()
                         }
                     ) {
-                        Text("Insert")
+                        Text(stringResource(R.string.panel_insert))
                     }
                     if (initialSelectedText.isNotBlank()) {
                         Button(
@@ -122,7 +130,7 @@ fun TranslationKeyboard(
                                 replacedTranslation = current.translated
                             }
                         ) {
-                            Text("Replace selection")
+                            Text(stringResource(R.string.translate_replace))
                         }
                         OutlinedButton(
                             enabled = replacedTranslation != null,
@@ -134,7 +142,7 @@ fun TranslationKeyboard(
                                 replacedTranslation = null
                             }
                         ) {
-                            Text("Restore original")
+                            Text(stringResource(R.string.translate_restore))
                         }
                     }
                 }
@@ -142,17 +150,15 @@ fun TranslationKeyboard(
             else -> {
                 InImeTextField(
                     value = draft,
-                    label = "Selected or drafted text",
-                    accessibilityLabel = "Translation draft text",
+                    label = stringResource(R.string.translate_draft),
+                    accessibilityLabel = stringResource(R.string.translate_draft),
                     onClick = { if (!isSensitive) draftEditing = true },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    if (translationAvailable) {
-                        "The language model downloads on Wi-Fi, is stored on device, and can be canceled or deleted."
-                    } else {
-                        "Translation requires Android 11 or newer so private provider logging can be contained."
-                    }
+                    stringResource(
+                        if (translationAvailable) R.string.translate_model_note else R.string.translate_unavailable
+                    )
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -162,17 +168,17 @@ fun TranslationKeyboard(
                         onClick = { controller.translate(draft, direction, isSensitive) },
                         enabled = draft.isNotBlank() && !isSensitive && translationAvailable
                     ) {
-                        Text("Translate")
+                        Text(stringResource(R.string.translate))
                     }
                     OutlinedButton(onClick = controller::cancel) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.cancel))
                     }
                     OutlinedButton(
                         enabled = translationAvailable && !isSensitive &&
                             state !is TranslationState.DeletingModel,
                         onClick = { controller.deleteDownloadedModel(direction) }
                     ) {
-                        Text("Delete model")
+                        Text(stringResource(R.string.translate_delete_model))
                     }
                     if (state is TranslationState.DownloadingModel ||
                         state is TranslationState.Translating ||
@@ -181,12 +187,12 @@ fun TranslationKeyboard(
                     }
                 }
                 when (current) {
-                    is TranslationState.ModelDeleted -> Text("Offline model deleted.")
+                    is TranslationState.ModelDeleted -> Text(stringResource(R.string.translate_model_deleted))
                     is TranslationState.Error -> Text(current.message)
                     else -> Unit
                 }
             }
         }
-        Text("Machine translation can be inaccurate; review the draft before sending.")
+        Text(stringResource(R.string.translate_warning))
     }
 }

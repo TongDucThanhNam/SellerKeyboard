@@ -1,6 +1,5 @@
 package com.terasumi.sellerkeyboard.ime
 
-import com.terasumi.sellerkeyboard.keyboard.KeyboardState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -80,17 +79,7 @@ class EditorInfoPolicyTest {
 
             assertTrue(policy.isNumericField)
             assertFalse(policy.canUseTelex)
-            assertEquals(KeyboardState.NUMBERS, policy.resolveKeyboardState(KeyboardState.NOCAPS))
         }
-    }
-
-    @Test
-    fun textFieldLeavingNumericOrSymbolState_resetsToNoCaps() {
-        val policy = EditorInfoPolicy.fromInputType(typeClassText)
-
-        assertEquals(KeyboardState.NOCAPS, policy.resolveKeyboardState(KeyboardState.NUMBERS))
-        assertEquals(KeyboardState.NOCAPS, policy.resolveKeyboardState(KeyboardState.SYMBOLS))
-        assertEquals(KeyboardState.CAPS, policy.resolveKeyboardState(KeyboardState.CAPS))
     }
 
     @Test
