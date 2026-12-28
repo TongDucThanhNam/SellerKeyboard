@@ -75,6 +75,7 @@ import com.terasumi.sellerkeyboard.suggestion.AutoCorrectionDecision
 import com.terasumi.sellerkeyboard.suggestion.CandidateController
 import com.terasumi.sellerkeyboard.suggestion.CandidateQuery
 import com.terasumi.sellerkeyboard.suggestion.LocalCandidateEngine
+import com.terasumi.sellerkeyboard.suggestion.SellerLexicon
 import com.terasumi.sellerkeyboard.suggestion.SharedPreferencesPersonalDictionary
 import com.terasumi.sellerkeyboard.translation.MlKitTranslationController
 import com.terasumi.sellerkeyboard.translation.TranslationState
@@ -93,6 +94,7 @@ import com.terasumi.sellerkeyboard.voice.VoiceTypingState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -134,7 +136,8 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         ClipboardRepository(
             store = SQLiteClipboardStore(DatabaseHelper(this)),
             historyEnabled = { settingsRepository.clipboardHistoryEnabled },
-            autoDeleteDays = { settingsRepository.clipboardAutoDeleteDays }
+            autoDeleteDays = { settingsRepository.clipboardAutoDeleteDays },
+            worker = Dispatchers.IO.limitedParallelism(1).asExecutor()
         )
     }
 
@@ -200,6 +203,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         CandidateController(
             scope = serviceScope,
             provider = LocalCandidateEngine(
+                commonNextWords = SellerLexicon.commonNextWords,
                 personalWords = {
                     if (settingsRepository.learningEnabled) personalDictionaryStore.words()
                     else emptySet()
@@ -356,7 +360,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         inputController.refresh()
         if (currentEditorInfoPolicy().canShowClipboard) {
             activeClipboardReader.start()
-            clipboardHistoryRepository.refresh()
+            clipboardHistoryRepository.post { refresh() }
         } else if (activeClipboardReaderDelegate.isInitialized()) {
             activeClipboardReader.stop()
         }

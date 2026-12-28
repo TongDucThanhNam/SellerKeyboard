@@ -58,6 +58,9 @@ internal fun KeyboardContent(host: KeyboardHost) {
     val page = KeyboardPage.of(host.session.activeSurface)
     var surfaceBeforeVoice by remember { mutableStateOf(ActiveImeSurface.KEYBOARD) }
 
+    // The copied message that the replies were opened for.
+    var customerMessage by remember(host.session.id) { mutableStateOf<String?>(null) }
+
     fun startVoice() {
         host.input.finishComposing()
         surfaceBeforeVoice = host.session.activeSurface
@@ -75,6 +78,10 @@ internal fun KeyboardContent(host: KeyboardHost) {
         ) {
             KeyboardStrip(
                 host = host,
+                onFindReplies = { message ->
+                    customerMessage = message
+                    host.showSurface(ActiveImeSurface.REPLIES)
+                },
                 colors = colors,
                 isLandscape = isLandscape,
                 page = page,
@@ -84,6 +91,10 @@ internal fun KeyboardContent(host: KeyboardHost) {
                         colors = colors,
                         isLandscape = isLandscape,
                         page = page,
+                        onSelectPage = { selected ->
+                            customerMessage = null
+                            host.showSurface(selected.surface)
+                        },
                         onStartVoice = ::startVoice,
                         onStopVoice = {
                             host.voice?.cancel()
@@ -117,7 +128,7 @@ internal fun KeyboardContent(host: KeyboardHost) {
                     onKeyDown = host::playKeyFeedback
                 )
                 CompositionLocalProvider(LocalInImeTyping provides typing) {
-                    Panel(host, colors, isLandscape, page, onStartVoice = ::startVoice)
+                    Panel(host, colors, isLandscape, page, customerMessage, onStartVoice = ::startVoice)
                 }
             }
         }
@@ -130,6 +141,7 @@ private fun Toolbar(
     colors: KeyboardColors,
     isLandscape: Boolean,
     page: KeyboardPage,
+    onSelectPage: (KeyboardPage) -> Unit,
     onStartVoice: () -> Unit,
     onStopVoice: () -> Unit
 ) {
@@ -156,7 +168,7 @@ private fun Toolbar(
             AndroidPerformanceTracer.trace("SellerKeyboard.surfaceSwitch") {
                 host.playKeyFeedback()
                 host.input.finishComposing()
-                host.showSurface(selected.surface)
+                onSelectPage(selected)
             }
         },
         onOpenSettings = {
@@ -241,6 +253,7 @@ private fun Panel(
     colors: KeyboardColors,
     isLandscape: Boolean,
     page: KeyboardPage,
+    customerMessage: String?,
     onStartVoice: () -> Unit
 ) {
     // As tall as the letters, so switching back and forth does not move the app behind.
@@ -254,6 +267,7 @@ private fun Panel(
                 isLandscape = isLandscape,
                 activeProfileId = host.session.activeProfileId,
                 preferredReplyPackId = host.session.preferredReplyPackId,
+                customerMessage = customerMessage,
                 onOpenTool = { toolId ->
                     when (toolId) {
                         "products" -> host.showSurface(ActiveImeSurface.PRODUCTS)
@@ -313,11 +327,11 @@ private fun Panel(
                     onInsert = { item, text ->
                         host.playKeyFeedback()
                         host.input.perform(KeyboardAction.KeyPress(text))
-                        host.clipboard.markUsed(item.id)
+                        host.clipboard.post { markUsed(item.id) }
                     },
-                    onTogglePin = { host.clipboard.setPinned(it.id, !it.pinned) },
-                    onDelete = { host.clipboard.delete(it.id) },
-                    onClear = { host.clipboard.clear() }
+                    onTogglePin = { item -> host.clipboard.post { setPinned(item.id, !item.pinned) } },
+                    onDelete = { item -> host.clipboard.post { delete(item.id) } },
+                    onClear = { host.clipboard.post { clear() } }
                 )
             }
         }

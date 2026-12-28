@@ -49,6 +49,7 @@ internal const val RECENT_CLIP_MILLIS = 3 * 60 * 1_000L
 @Composable
 internal fun KeyboardStrip(
     host: KeyboardHost,
+    onFindReplies: (message: String) -> Unit,
     colors: KeyboardColors,
     isLandscape: Boolean,
     page: KeyboardPage,
@@ -173,11 +174,11 @@ internal fun KeyboardStrip(
                                 host.playKeyFeedback()
                                 host.input.perform(KeyboardAction.KeyPress(clip.text))
                                 dismissedClipId = clip.id
-                                host.clipboard.markUsed(clip.id)
+                                host.clipboard.post { markUsed(clip.id) }
                             },
                             onFindReplies = {
                                 host.playKeyFeedback()
-                                host.showSurface(ActiveImeSurface.REPLIES)
+                                onFindReplies(clip.text)
                             },
                             onDismiss = { dismissedClipId = clip.id }
                         )

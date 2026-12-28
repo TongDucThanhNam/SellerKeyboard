@@ -61,10 +61,7 @@ class ActiveClipboardReader(
             clip.getItemAt(0).coerceToText(appContext)
         }.getOrNull()
 
-        repository.saveText(
-            text,
-            ClipboardSource.SystemClipboard,
-            isMarkedSensitive = isSensitive
-        )
+        val copied = text?.toString()
+        repository.post { saveText(copied, ClipboardSource.SystemClipboard, isMarkedSensitive = isSensitive) }
     }
 }

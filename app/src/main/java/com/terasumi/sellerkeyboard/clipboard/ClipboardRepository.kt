@@ -1,9 +1,15 @@
 package com.terasumi.sellerkeyboard.clipboard
 
+import java.util.concurrent.Executor
+import java.util.concurrent.FutureTask
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/**
+ * Clipboard history. The functions that read or write the store do so on the calling thread; the
+ * keyboard goes through [post], so that typing never waits for the database.
+ */
 class ClipboardRepository(
     private val store: ClipboardStore,
     private val classifier: ClipboardClassifier = ClipboardClassifier(),
@@ -11,22 +17,27 @@ class ClipboardRepository(
     private val nowMillis: () -> Long = { System.currentTimeMillis() },
     private val historyEnabled: () -> Boolean = { true },
     private val autoDeleteDays: () -> Int = { DEFAULT_AUTO_DELETE_DAYS },
-    private val maxItems: Int = DEFAULT_MAX_ITEMS
+    private val maxItems: Int = DEFAULT_MAX_ITEMS,
+    /** Must run its tasks one after the other. */
+    private val worker: Executor = Executor(Runnable::run)
 ) {
     private val itemsState = MutableStateFlow<List<ClipboardItem>>(emptyList())
 
-    init {
-        store.ensureReady()
-        refresh()
-    }
-
     fun observeRecent(): StateFlow<List<ClipboardItem>> = itemsState.asStateFlow()
 
+    fun post(action: ClipboardRepository.() -> Unit) = worker.execute { action() }
+
+    /** The stored history once everything posted so far is done. */
     fun listRecent(): List<ClipboardItem> {
-        refresh()
-        return itemsState.value
+        val read = FutureTask {
+            refresh()
+            itemsState.value
+        }
+        worker.execute(read)
+        return read.get()
     }
 
+    @Synchronized
     fun saveText(
         text: CharSequence?,
         source: ClipboardSource = ClipboardSource.SystemClipboard,
@@ -70,30 +81,35 @@ class ClipboardRepository(
         return inserted
     }
 
+    @Synchronized
     fun setPinned(id: Long, pinned: Boolean): Boolean {
         val changed = store.setPinned(id = id, pinned = pinned, updatedAtMillis = nowMillis())
         refresh()
         return changed
     }
 
+    @Synchronized
     fun markUsed(id: Long): Boolean {
         val changed = store.markUsed(id = id, updatedAtMillis = nowMillis())
         refresh()
         return changed
     }
 
+    @Synchronized
     fun delete(id: Long): Boolean {
         val changed = store.delete(id)
         refresh()
         return changed
     }
 
+    @Synchronized
     fun clear(): Boolean {
         val changed = store.clear()
         refresh()
         return changed
     }
 
+    @Synchronized
     fun refresh() {
         if (!historyEnabled()) {
             itemsState.value = emptyList()

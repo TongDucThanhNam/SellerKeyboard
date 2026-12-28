@@ -13,5 +13,5 @@ internal fun Context.clipboardRepository(): ClipboardRepository {
             store = SQLiteClipboardStore(DatabaseHelper(this)),
             historyEnabled = { KeyboardSettingsRepository(this).clipboardHistoryEnabled },
             autoDeleteDays = { KeyboardSettingsRepository(this).clipboardAutoDeleteDays }
-        )
+        ).apply { refresh() }
 }

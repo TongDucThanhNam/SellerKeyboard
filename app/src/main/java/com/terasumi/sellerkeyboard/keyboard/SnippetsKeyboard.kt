@@ -52,6 +52,7 @@ import com.terasumi.sellerkeyboard.keyboard.theme.LightKeyboardColors
 import com.terasumi.sellerkeyboard.seller.ReplySortMode
 import com.terasumi.sellerkeyboard.seller.SellerReplyTemplate
 import com.terasumi.sellerkeyboard.seller.SellerSearchNormalizer
+import com.terasumi.sellerkeyboard.seller.SellerTopicClassifier
 import com.terasumi.sellerkeyboard.seller.TemplateRenderResult
 import com.terasumi.sellerkeyboard.seller.TemplateRenderer
 import com.terasumi.sellerkeyboard.seller.TemplateVariableMapper
@@ -65,6 +66,7 @@ fun SnippetsKeyboard(
     isLandscape: Boolean,
     activeProfileId: String = "global",
     preferredReplyPackId: String? = null,
+    customerMessage: String? = null,
     onOpenTool: (String) -> Unit = {},
     onAction: (KeyboardAction) -> Unit
 ) {
@@ -96,11 +98,13 @@ fun SnippetsKeyboard(
                 sortMode = sortMode,
                 profileId = activeProfileId,
                 preferredReplyPackId = preferredReplyPackId
-            )
+            ).let { found ->
+                if (customerMessage == null) found else SellerTopicClassifier.answersFirst(found, customerMessage)
+            }
         }
     }
 
-    LaunchedEffect(query, sortMode, activeProfileId, preferredReplyPackId) { refresh() }
+    LaunchedEffect(query, sortMode, activeProfileId, preferredReplyPackId, customerMessage) { refresh() }
 
     val resources = LocalResources.current
     val matchingCommands = remember(query, resources) {
