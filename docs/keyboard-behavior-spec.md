@@ -44,7 +44,7 @@ Email, URI, password, SKU/order/tracking-like contexts do not receive automatic 
 
 ## Semantic actions
 
-UI keys emit typed actions: insert text/code point, delete backward, delete word or selection, move cursor, set shift mode, perform editor action, switch surface/layout, accept candidate, undo correction, open seller tool, insert reviewed template, and commit rich content with fallback. Display labels are never used as the protocol.
+UI keys emit typed actions: insert text/code point, delete backward, delete word or selection, move cursor, set shift mode, perform editor action, switch surface/layout, accept candidate, open seller tool, insert reviewed template, and commit rich content with fallback. Display labels are never used as the protocol.
 
 All multi-step replacements use a balanced batch edit. Input-connection calls stay ordered and on the IME dispatch path; candidate, database, model, image, and network work do not run there.
 
@@ -76,15 +76,28 @@ Typing keys accept overlapping fingers: when a second finger goes down before th
 
 When the setting is on, a second Space after a word turns the first into a full stop, and an immediate Backspace takes that back.
 
-## Candidate and correction behavior
+## Candidate behavior
 
 Context-strip priority is sensitive suppression, inline autofill, editor completion, explicit seller workflow, text candidates, clipboard suggestion, then explicit-source seller-topic suggestion. Provider changes never alter keyboard height.
 
 Suggestions match by letters first and by marks second: `k` can offer `không`, and a word typed with a mark is never answered with a word that contradicts it. Missing letters lower the score. A suggestion replaces typed text only when the user taps it. What it replaces is the word at the cursor at that moment, not the one it was computed for: the strip can be a letter behind fast typing. The same holds for a reply offered for a typed `/shortcut`.
 
+The keyboard never corrects a word by itself, and Space only adds a space.
+
+English words are suggested while Vietnamese typing is on, for people who write Vietnamese but are not sure how an English word is spelt:
+
+- Letters that cannot be Vietnamese (`reccom`, `shi`) are answered with up to three English words, misspelt or not. `reccommend` offers `recommend`.
+- Letters that can be Vietnamese keep their Vietnamese suggestions first; from three letters on, the last place is for a likely English word. When Telex has turned an English word into something else (`list` into `lít`), that place offers the word as it was typed.
+- Fewer than four letters are completed but not checked for mistakes: they have too many neighbours.
+- With Vietnamese typing off, every place is for English.
+
+Telex leaves an English word as it was typed when its keys do not make a Vietnamese syllable: `different` and `coffee` keep both letters. A key that is repeated on purpose still gets a word past Telex: `hiss` gives `his`. An English word whose keys do make a real Vietnamese word becomes that word (`list`, `last`, `cost`, `car`).
+
+The list is `app/src/main/assets/english_words.txt`, made by `scripts/build-english-words.py`. It is read once per process, off the main thread; until then typing works without it.
+
 Text that was just copied is offered as a chip. In a chat, opening replies from that chip ranks them by the topic of the copied customer message, not by what the seller is typing.
 
-Protected tokens (email, URL, phone, money, SKU, order/tracking/discount IDs, product slugs, hashtags, mentions) are never destructively corrected. Immediate Backspace after autocorrection atomically restores the exact typed token. A cursor move, unrelated edit, session change, or accepted subsequent token closes that undo window.
+Protected tokens (email, URL, phone, money, SKU, order/tracking/discount IDs, product slugs, hashtags, mentions) get no spelling suggestions.
 
 ## Template and rich-content behavior
 

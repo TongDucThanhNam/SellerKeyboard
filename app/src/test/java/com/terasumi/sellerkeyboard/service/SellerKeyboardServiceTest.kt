@@ -17,6 +17,7 @@ import com.terasumi.sellerkeyboard.profile.KeyboardProfile
 import com.terasumi.sellerkeyboard.profile.SharedPreferencesAppProfileStore
 import com.terasumi.sellerkeyboard.seller.SellerReplyTemplate
 import com.terasumi.sellerkeyboard.service.ImeHarness.Companion.hasDescriptionPrefix
+import com.terasumi.sellerkeyboard.suggestion.EnglishDictionary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -213,6 +214,21 @@ class SellerKeyboardServiceTest {
     }
 
     @Test
+    fun anEnglishWordInABlank_isCompleteWhenTheBlankIsDone() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT, prepare = ::addPriceReply)
+        ime.open(ActiveImeSurface.REPLIES)
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("Báo giá")).fetchSemanticsNodes().isNotEmpty() }
+        ime.tap(hasText("Báo giá"))
+        ime.tap(hasText("Fill in: ten"))
+        ime.type("coffee box")
+        ime.tap("Done")
+        ime.type("90k")
+        ime.tap("Done")
+        ime.tap(hasText("Insert reviewed reply"))
+        assertEquals("Dạ coffee box giá 90k ạ", ime.text)
+    }
+
+    @Test
     fun typedShortcut_isReplacedByItsFilledReply() {
         val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT, prepare = ::addPriceReply)
         rule.runOnUiThread { ime.editor.setText("Chào bạn /") }
@@ -273,6 +289,32 @@ class SellerKeyboardServiceTest {
         rule.waitUntil(5_000) { rule.onAllNodes(word).fetchSemanticsNodes().isNotEmpty() }
         ime.clickInOneFrame(hasContentDescription("n"), hasContentDescription("g"), word)
         assertEquals("shop không ", ime.text)
+    }
+
+    @Test
+    fun aMisspeltEnglishWord_isReplacedByTheSuggestionOnlyWhenItIsTapped() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
+        rule.waitUntil(10_000) { EnglishDictionary.words != null }
+        ime.type("shop reccommend ")
+        assertEquals("shop reccommend ", ime.text)
+
+        ime.type("reccommend")
+        val word = hasText("recommend")
+        rule.waitUntil(5_000) { rule.onAllNodes(word).fetchSemanticsNodes().isNotEmpty() }
+        ime.tap(word)
+        assertEquals("shop reccommend recommend ", ime.text)
+    }
+
+    @Test
+    fun anEnglishWordTelexHasChanged_isOfferedAsItWasTyped() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
+        rule.waitUntil(10_000) { EnglishDictionary.words != null }
+        ime.type("list")
+        assertEquals("lít", ime.text)
+        val word = hasText("list")
+        rule.waitUntil(5_000) { rule.onAllNodes(word).fetchSemanticsNodes().isNotEmpty() }
+        ime.tap(word)
+        assertEquals("list ", ime.text)
     }
 
     @Test

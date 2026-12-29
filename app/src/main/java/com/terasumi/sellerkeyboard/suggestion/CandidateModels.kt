@@ -14,6 +14,8 @@ data class CandidateQuery(
     val currentToken: String,
     val previousToken: String? = null,
     val rawTelexToken: String? = null,
+    /** The user has turned Vietnamese typing off. */
+    val isEnglish: Boolean = false,
     val isSensitive: Boolean = false,
     val maxResults: Int = 3
 )
@@ -25,13 +27,6 @@ data class TextCandidate(
     val replaceBeforeUtf16: Int
 )
 
-data class AutoCorrectionDecision(
-    val original: String,
-    val replacement: String,
-    val confidence: Double
-)
-
-interface CandidateProvider {
+fun interface CandidateProvider {
     fun suggest(query: CandidateQuery): List<TextCandidate>
-    fun autoCorrection(query: CandidateQuery): AutoCorrectionDecision?
 }

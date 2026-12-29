@@ -183,6 +183,16 @@ class AppScreensTest {
     }
 
     @Test
+    fun sourcesOfTheEnglishWords_canBeReadInTheApp() {
+        rule.setContent { KeyboardSettingsScreen(onBack = {}) }
+        tap(R.string.settings_word_source)
+        val notice = hasText("Kevin Atkinson", substring = true) and hasText("Google Books", substring = true)
+        rule.waitUntil(5_000) { rule.onAllNodes(notice).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(string(R.string.close)).performClick()
+        rule.onNode(notice).assertDoesNotExist()
+    }
+
+    @Test
     fun toolbar_toolsAreMovedAndHidden() {
         rule.setContent { KeyboardSettingsScreen(onBack = {}) }
         val products = string(R.string.products)

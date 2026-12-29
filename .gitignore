@@ -23,6 +23,7 @@ local.properties
 .env.local
 /node_modules/
 *.txt
+!/app/src/main/assets/**/*.txt
 !app/src/main/baseline-prof.txt
 
 # Regenerable verification & benchmark evidence dumps

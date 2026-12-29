@@ -1,5 +1,7 @@
 package com.terasumi.sellerkeyboard.vietnamese
 
+import com.terasumi.sellerkeyboard.suggestion.SellerLexicon
+import com.terasumi.sellerkeyboard.suggestion.TestEnglishWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -78,6 +80,47 @@ class TelexTypingTest {
         assertEquals("tét", engine.complete("tets"))
         assertEquals("viêt", engine.complete("vieet"))
         assertEquals("việt", engine.complete("vietej"))
+    }
+
+    @Test
+    fun englishWords_areNotMisspeltByTelex() {
+        val withEnglish = TelexEngine({ TestEnglishWords.words })
+        (
+            "different necessary coffee tomorrow expression officer office offer password expensive " +
+                "success correct difficult traffic session mission horse major terms virus sofa queue " +
+                "more down soon town those does goes rose nose taxi sorry arrive agree"
+            ).split(' ').forEach { word -> assertEquals(word, withEnglish.complete(word)) }
+        // While typing as well, so that the word does not jump at the space.
+        listOf("diff", "differ", "coff", "coffee", "tomorr").forEach { keys ->
+            assertEquals(keys, withEnglish.transform(keys))
+        }
+    }
+
+    @Test
+    fun aRepeatedKey_stillGetsAnEnglishWordPastTelex() {
+        val withEnglish = TelexEngine({ TestEnglishWords.words })
+        mapOf("hiss" to "his", "tesst" to "test", "lisst" to "list", "hass" to "has", "buss" to "bus")
+            .forEach { (keys, word) -> assertEquals(word, withEnglish.complete(keys)) }
+    }
+
+    @Test
+    fun everyVietnameseSyllable_isTypedAsWithoutTheEnglishWords() {
+        val withEnglish = TelexEngine({ TestEnglishWords.words })
+        val syllables = SellerLexicon.words.keys.filter { word -> word.all(Char::isLetter) }
+        assertTrue(syllables.size > 900)
+        syllables.forEach { word ->
+            val keys = engine.decompose(word) ?: return@forEach
+            assertEquals(keys, engine.transform(keys), withEnglish.transform(keys))
+            assertEquals(keys, engine.complete(keys), withEnglish.complete(keys))
+        }
+    }
+
+    @Test
+    fun aToneCorrectedAtOnce_isStillVietnamese() {
+        val withEnglish = TelexEngine({ TestEnglishWords.words })
+        assertEquals("cá", withEnglish.complete("cars"))
+        assertEquals("mà", withEnglish.complete("masf"))
+        assertEquals("cái", withEnglish.complete("carsi"))
     }
 
     @Test

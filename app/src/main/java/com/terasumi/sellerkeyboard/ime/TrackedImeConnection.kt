@@ -55,12 +55,6 @@ internal class TrackedImeConnection(
     override fun performEditorAction(actionCode: Int): Boolean =
         delegate.performEditorAction(actionCode).also { tracker.forget() }
 
-    override fun commitCorrection(
-        offset: Int,
-        oldText: CharSequence,
-        newText: CharSequence
-    ): Boolean = delegate.commitCorrection(offset, oldText, newText)
-
     override fun getCursorCapsMode(reqModes: Int): Int = delegate.getCursorCapsMode(reqModes)
 
     override fun sendKeyEvent(action: Int, keyCode: Int): Boolean =

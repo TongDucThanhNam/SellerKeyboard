@@ -7,11 +7,24 @@ package com.terasumi.sellerkeyboard.vietnamese
  * the previous character. That makes shape and tone keys work wherever they are typed
  * ("vietej", "vieetj" and "vieejt" all give "việt"), and lets text that cannot be a Vietnamese
  * syllable ("order", "good") stay exactly as typed.
+ *
+ * A repeated key takes a mark back and leaves one letter, which would also turn "different" into
+ * "diferent". The [englishWords] tell the two apart.
  */
 class TelexEngine(
+    private val englishWords: () -> KnownWords? = { null },
     private val tonePlacement: () -> TonePlacement = { TonePlacement.CLASSIC }
 ) {
-    fun transform(rawSyllable: String): String = replay(rawSyllable).render()
+    fun transform(rawSyllable: String): String = render(replay(rawSyllable), rawSyllable)
+
+    private fun render(syllable: Syllable, raw: String): String {
+        val text = syllable.render()
+        if (!syllable.isLiteral || text == raw) return text
+        val english = englishWords() ?: return text
+        // "diff" leads to "different", but "hiss" is more likely the way to get "his" past Telex.
+        val asTyped = english.bestFrequencyStartingWith(raw)
+        return if (asTyped > 0 && asTyped >= english.bestFrequencyStartingWith(text)) raw else text
+    }
 
     /**
      * The text to leave in the editor once the word is finished. It differs from [transform] only
@@ -21,7 +34,14 @@ class TelexEngine(
         val lower = rawSyllable.lowercase()
         if (lower in LiteralWords) return rawSyllable
         val syllable = replay(rawSyllable)
-        return if (syllable.looksLiteralWhenFinished(lower)) rawSyllable else syllable.render()
+        if (syllable.looksLiteralWhenFinished(lower)) return rawSyllable
+        val text = render(syllable, rawSyllable)
+        if (text == rawSyllable || syllable.isVietnamese()) return text
+        val english = englishWords() ?: return text
+        val asTyped = english.frequencyOf(rawSyllable)
+        // "hiss" is a word too, but far more often it is how "his" gets past Telex.
+        val isMeantAsTyped = asTyped > 0 && asTyped + MUCH_MORE_COMMON > english.frequencyOf(text)
+        return if (isMeantAsTyped) rawSyllable else text
     }
 
     /**
@@ -82,15 +102,26 @@ class TelexEngine(
 
         /** The user cancelled a shape or tone by repeating its key; the rest is plain text. */
         private var literal = false
+        val isLiteral: Boolean get() = literal && !broken
 
         /** The keys cannot form a Vietnamese syllable, so they are shown untouched. */
         private var broken = false
         private var shapedAcrossCoda = false
 
+        private var keyCount = 0
+        private var lastToneKey = NONE
+
+        /** The first key that corrected the tone of an earlier one. */
+        private var toneCorrection = NONE
+
+        /** Letters were typed between a tone key and the one that corrected it. */
+        private var isToneCorrectedLate = false
+
         /** The only vowel so far came from a bare w ("nhw"), so another w takes it back. */
         private var vowelIsBareW = false
 
         fun type(char: Char) {
+            keyCount++
             if (broken) return
             if (literal) {
                 append(char)
@@ -144,6 +175,18 @@ class TelexEngine(
             return lowerRaw.startsWith('w') && rime == "ươ"
         }
 
+        /**
+         * True for a whole syllable with all the marks it needs; "liè" and "bôt" are none. A wrong
+         * tone is corrected at once, "car" + "s", and not as the keys of "horse" or "major" would.
+         */
+        fun isVietnamese(): Boolean {
+            if (broken || literal || isToneCorrectedLate) return false
+            if (toneCorrection != NONE && toneCorrection < keyCount) return false
+            val (initial, rime) = split()
+            return VietnameseOrthography.isSyllable(initial, rime) &&
+                (tone != null || !VietnameseOrthography.isStopCoda(rime))
+        }
+
         private fun clearTone(): Boolean {
             if (tone == null) return false
             tone = null
@@ -158,6 +201,11 @@ class TelexEngine(
                 append(char)
                 literal = true
             } else {
+                if (tone != null) {
+                    if (toneCorrection == NONE) toneCorrection = keyCount
+                    if (lastToneKey != keyCount - 1) isToneCorrectedLate = true
+                }
+                lastToneKey = keyCount
                 tone = requested
             }
             return true
@@ -292,15 +340,23 @@ class TelexEngine(
     }
 
     private companion object {
+        /** In steps of [KnownWords.frequencyOf]: about thirty times. */
+        const val MUCH_MORE_COMMON = 25
+        const val NONE = -1
+
         /**
-         * Words Vietnamese sellers type in English whose keys also spell a Telex syllable. They
+         * English words whose keys also spell a Telex syllable, but none that Vietnamese has. They
          * are restored when the word is finished; "tets" still gives "tét".
          */
-        val LiteralWords = setOf(
-            "best", "boot", "boss", "box", "deep", "error", "issue", "keep", "kiss", "less", "lesson",
-            "massage", "meet", "meme", "message", "messenger", "miss", "momo", "off", "offer",
-            "office", "pass", "passport", "password", "post", "root", "test", "www", "yes"
-        )
+        val LiteralWords = """
+            best boast boot bore boss box boxer boxers boxes busy buys charm cheer chore chores chosen
+            coast core deep dense disc does door doors dose doses down dust error gaps gifts goes
+            gore gown guns guys hangar her issue keep kiss less lesson lore loser losers maps massage
+            meet meme message messenger miss momo more motors nose off offer office pair pairs parts
+            pass passport password past pasta pays per pets poor pore pose post puts queue refuse
+            roast rooms root rose says seems sofa sofas soon sore taxi taxis tense term test texts
+            those tore town trees virus www yes zero
+        """.trim().split(Regex("\\s+")).toSet()
     }
 }
 

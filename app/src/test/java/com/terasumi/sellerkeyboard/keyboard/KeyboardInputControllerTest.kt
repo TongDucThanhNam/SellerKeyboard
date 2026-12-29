@@ -10,10 +10,12 @@ import com.terasumi.sellerkeyboard.ime.FakeEditor
 import com.terasumi.sellerkeyboard.ime.InputConnectionOps
 import com.terasumi.sellerkeyboard.ime.TrackedImeConnection
 import com.terasumi.sellerkeyboard.settings.KeyboardLanguageMode
-import com.terasumi.sellerkeyboard.suggestion.AutoCorrectionDecision
 import com.terasumi.sellerkeyboard.suggestion.CandidateQuery
 import com.terasumi.sellerkeyboard.vietnamese.TonePlacement
+import com.terasumi.sellerkeyboard.suggestion.TestEnglishWords
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -280,21 +282,48 @@ class KeyboardInputControllerTest {
     }
 
     @Test
-    fun autoCorrection_takenBackWithBackspace_isNotAppliedAgain() {
+    fun space_neverChangesAWord() {
         val field = Field()
         field.start()
+        field.type("Shop shipipng reccommend hnag ")
+        assertEquals("Shop shipipng reccommend hnag ", field.text)
+    }
+
+    @Test
+    fun englishWords_keepTheirDoubleLettersWhileTypingVietnamese() {
+        val field = Field()
+        field.start()
+        field.type("Mình cần coffee different, necessary office tomorrow nhé")
+        assertEquals("Mình cần coffee different, necessary office tomorrow nhé", field.text)
+    }
+
+    @Test
+    fun anEnglishWord_canBeCorrectedInTheMiddleOfTyping() {
+        val field = Field()
+        field.start()
+        field.type("differe")
+        assertEquals("differe", field.text)
+        repeat(3) { field.tap(KeyboardAction.Delete) }
+        assertEquals("diff", field.text)
+        field.type("erent ")
+        assertEquals("different ", field.text)
+    }
+
+    @Test
+    fun suggestionQuery_tellsTheKeysOnlyForTheWordTheyMade() {
+        val field = Field()
+        field.start()
+        field.type("Giais")
+        assertEquals("Giais", field.queries.last().rawTelexToken)
+        assertFalse(field.queries.last().isEnglish)
+
+        field.type(" 2/car")
+        assertEquals("2/cả", field.queries.last().currentToken)
+        assertNull(field.queries.last().rawTelexToken)
+
         field.isVietnameseOn = false
-        field.type("shipipng")
-        field.correction = AutoCorrectionDecision("shipipng", "shipping", 0.9)
-
-        field.type(" ")
-        assertEquals("shipping ", field.text)
-
-        field.tap(KeyboardAction.Delete)
-        assertEquals("shipipng", field.text)
-
-        field.type(" ")
-        assertEquals("shipipng ", field.text)
+        field.type(" men")
+        assertTrue(field.queries.last().isEnglish)
     }
 
     @Test
@@ -317,7 +346,6 @@ class KeyboardInputControllerTest {
         val editor = FakeEditor(initial)
         val runtime = KeyboardRuntimeCoordinator()
         val queries = mutableListOf<CandidateQuery>()
-        var correction: AutoCorrectionDecision? = null
         var now = 1_000L
         override var isVietnameseOn = true
         override val tonePlacement = TonePlacement.CLASSIC
@@ -341,6 +369,7 @@ class KeyboardInputControllerTest {
             sessionProvider = { session },
             options = this,
             observer = this,
+            englishWords = { TestEnglishWords.words },
             nowMillis = { now }
         )
 
@@ -389,7 +418,5 @@ class KeyboardInputControllerTest {
         override fun onTextChanged(session: EditorSession, query: CandidateQuery) {
             queries += query
         }
-
-        override fun pendingAutoCorrection(session: EditorSession) = correction
     }
 }

@@ -61,9 +61,9 @@ import com.terasumi.sellerkeyboard.keyboard.openKeyboardSettings
 import com.terasumi.sellerkeyboard.settings.KeyboardSettingsRepository
 import com.terasumi.sellerkeyboard.settings.KeyboardPreferences
 import com.terasumi.sellerkeyboard.settings.KeyboardLanguageMode
-import com.terasumi.sellerkeyboard.suggestion.AutoCorrectionDecision
 import com.terasumi.sellerkeyboard.suggestion.CandidateController
 import com.terasumi.sellerkeyboard.suggestion.CandidateQuery
+import com.terasumi.sellerkeyboard.suggestion.EnglishDictionary
 import com.terasumi.sellerkeyboard.suggestion.LocalCandidateEngine
 import com.terasumi.sellerkeyboard.suggestion.SellerLexicon
 import com.terasumi.sellerkeyboard.suggestion.SharedPreferencesPersonalDictionary
@@ -85,6 +85,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import java.io.File
 import java.lang.ref.WeakReference
 import java.util.function.Consumer
@@ -192,7 +193,8 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
                 personalWords = {
                     if (settingsRepository.learningEnabled) personalDictionaryStore.words()
                     else emptySet()
-                }
+                },
+                englishWords = { EnglishDictionary.words }
             ),
             performanceTracer = AndroidPerformanceTracer
         )
@@ -255,13 +257,9 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
                         isSensitive = !session.privacy.canUseSellerTools
                     )
                 }
-
-                override fun pendingAutoCorrection(session: EditorSession): AutoCorrectionDecision? =
-                    textCandidateController.state.value
-                        .takeIf { it.sessionId == session.id }
-                        ?.autoCorrection
             },
             isKeyboardVisible = { isInputViewVisible },
+            englishWords = { EnglishDictionary.words },
             doubleTapTimeoutMillis = ViewConfiguration.getDoubleTapTimeout().toLong()
         )
     }
@@ -528,6 +526,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         activeInstanceReference = WeakReference(this)
         savedStateRegistryController.performRestore(null)
         settingsSubscription = settingsRepository.observe(::refreshSettings)
+        serviceScope.launch(Dispatchers.Default) { EnglishDictionary.load(assets) }
     }
 
     val imeLanguage: String

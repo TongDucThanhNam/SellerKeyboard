@@ -4,7 +4,6 @@ import android.os.SystemClock
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.inputmethod.InputConnection
-import android.view.inputmethod.CorrectionInfo
 
 /**
  * Narrow adapter around InputConnection so keyboard action dispatch can be tested
@@ -22,7 +21,6 @@ interface ImeConnection {
     fun setComposingText(text: CharSequence, newCursorPosition: Int): Boolean
     fun finishComposingText(): Boolean
     fun performEditorAction(actionCode: Int): Boolean = false
-    fun commitCorrection(offset: Int, oldText: CharSequence, newText: CharSequence): Boolean = false
     fun getCursorCapsMode(reqModes: Int): Int = 0
     fun sendKeyEvent(action: Int, keyCode: Int): Boolean
     fun beginBatchEdit(): Boolean
@@ -77,12 +75,6 @@ internal class AndroidImeConnection(
     override fun performEditorAction(actionCode: Int): Boolean {
         return inputConnection.performEditorAction(actionCode)
     }
-
-    override fun commitCorrection(
-        offset: Int,
-        oldText: CharSequence,
-        newText: CharSequence
-    ): Boolean = inputConnection.commitCorrection(CorrectionInfo(offset, oldText, newText))
 
     override fun getCursorCapsMode(reqModes: Int): Int {
         return inputConnection.getCursorCapsMode(reqModes)

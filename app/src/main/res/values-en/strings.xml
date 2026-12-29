@@ -284,6 +284,9 @@
     <string name="settings_words_clear">Delete all my words</string>
     <string name="settings_words_clear_title">Delete all your words?</string>
     <string name="settings_words_clear_message">This cannot be undone.</string>
+    <string name="settings_word_source">Source of the English words</string>
+    <string name="settings_word_source_summary">SCOWL and Google Books, with their licenses</string>
+    <string name="close">Close</string>
     <string name="settings_clipboard_history">Keep what I copy</string>
     <string name="settings_clipboard_history_summary">Skips one-time codes, card numbers and messages about passwords</string>
     <string name="settings_clipboard_delete">Delete after</string>

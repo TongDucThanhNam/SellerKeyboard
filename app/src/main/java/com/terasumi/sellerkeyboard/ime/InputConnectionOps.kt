@@ -109,11 +109,6 @@ class InputConnectionOps(
 
     fun getSelectedText(): CharSequence? = connectionProvider()?.getSelectedText(0)
 
-    fun notifyCorrection(offset: Int, oldText: CharSequence, newText: CharSequence): Boolean {
-        if (offset < 0 || oldText.isEmpty() || newText.isEmpty()) return false
-        return connectionProvider()?.commitCorrection(offset, oldText, newText) ?: false
-    }
-
     fun replaceBeforeCursor(beforeUtf16Length: Int, replacement: CharSequence): Boolean {
         if (beforeUtf16Length < 0) return false
         return batchEdit { connection ->

@@ -2,23 +2,24 @@ package com.terasumi.sellerkeyboard.suggestion
 
 import com.terasumi.sellerkeyboard.ime.InputConnectionOps
 
-class AutoCorrectionUndoTracker {
+/** Lets Backspace take back a replacement the keyboard has just made. */
+class ReplacementUndoTracker {
     private var state: UndoState? = null
 
-    fun record(sessionId: Long, original: String, corrected: String, trailingText: String) {
-        state = UndoState(sessionId, original, corrected, trailingText)
+    fun record(sessionId: Long, original: String, replacement: String, trailingText: String) {
+        state = UndoState(sessionId, original, replacement, trailingText)
     }
 
     fun undoIfAvailable(sessionId: Long, inputConnectionOps: InputConnectionOps): Boolean {
         val undo = state?.takeIf { it.sessionId == sessionId } ?: return false
         state = null
-        val correctedSuffix = undo.corrected + undo.trailingText
-        val currentSuffix = inputConnectionOps.getTextBeforeCursor(correctedSuffix.length)
+        val replacedSuffix = undo.replacement + undo.trailingText
+        val currentSuffix = inputConnectionOps.getTextBeforeCursor(replacedSuffix.length)
             ?.toString()
             ?: return false
-        if (currentSuffix != correctedSuffix) return false
+        if (currentSuffix != replacedSuffix) return false
         return inputConnectionOps.replaceBeforeCursor(
-            beforeUtf16Length = correctedSuffix.length,
+            beforeUtf16Length = replacedSuffix.length,
             replacement = undo.original
         )
     }
@@ -30,7 +31,7 @@ class AutoCorrectionUndoTracker {
     private data class UndoState(
         val sessionId: Long,
         val original: String,
-        val corrected: String,
+        val replacement: String,
         val trailingText: String
     )
 }

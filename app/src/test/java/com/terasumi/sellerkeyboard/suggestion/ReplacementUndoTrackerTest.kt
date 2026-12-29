@@ -7,13 +7,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class AutoCorrectionUndoTrackerTest {
+class ReplacementUndoTrackerTest {
     @Test
     fun immediateUndo_restoresExactOriginalAtomicallyOnce() {
         val fake = FakeConnection()
         val ops = InputConnectionOps { fake }
-        val tracker = AutoCorrectionUndoTracker()
-        tracker.record(7, original = "shipipng", corrected = "shipping", trailingText = " ")
+        val tracker = ReplacementUndoTracker()
+        tracker.record(7, original = "shipipng", replacement = "shipping", trailingText = " ")
 
         assertTrue(tracker.undoIfAvailable(7, ops))
         assertFalse(tracker.undoIfAvailable(7, ops))
@@ -25,7 +25,7 @@ class AutoCorrectionUndoTrackerTest {
 
     @Test
     fun differentSession_cannotConsumeUndo() {
-        val tracker = AutoCorrectionUndoTracker()
+        val tracker = ReplacementUndoTracker()
         tracker.record(1, "teh", "the", " ")
         assertFalse(tracker.undoIfAvailable(2, InputConnectionOps.empty()))
     }
@@ -33,7 +33,7 @@ class AutoCorrectionUndoTrackerTest {
     @Test
     fun movedCursorOrChangedSuffix_doesNotUndoUnrelatedText() {
         val fake = FakeConnection(textBeforeCursor = "unrelated ")
-        val tracker = AutoCorrectionUndoTracker()
+        val tracker = ReplacementUndoTracker()
         tracker.record(7, "teh", "the", " ")
 
         assertFalse(tracker.undoIfAvailable(7, InputConnectionOps { fake }))
@@ -48,12 +48,12 @@ class AutoCorrectionUndoTrackerTest {
             val corrected = baseWords[index % baseWords.size] + index
             val original = corrected.reversed()
             val fake = FakeConnection(textBeforeCursor = "$corrected ")
-            val tracker = AutoCorrectionUndoTracker()
+            val tracker = ReplacementUndoTracker()
             tracker.record(index.toLong(), original, corrected, " ")
             if (tracker.undoIfAvailable(index.toLong(), InputConnectionOps { fake })) restored++
         }
 
-        println("AUTOCORRECTION_UNDO cases=200 restored=$restored")
+        println("REPLACEMENT_UNDO cases=200 restored=$restored")
         assertEquals(200, restored)
     }
 

@@ -18,7 +18,6 @@ import com.terasumi.sellerkeyboard.ime.InputConnectionOps
 import com.terasumi.sellerkeyboard.seller.SellerShortcutController
 import com.terasumi.sellerkeyboard.settings.KeyboardPreferences
 import com.terasumi.sellerkeyboard.settings.KeyboardSettingsRepository
-import com.terasumi.sellerkeyboard.suggestion.AutoCorrectionDecision
 import com.terasumi.sellerkeyboard.suggestion.CandidateController
 import com.terasumi.sellerkeyboard.suggestion.CandidateQuery
 import com.terasumi.sellerkeyboard.translation.MlKitTranslationController
@@ -93,7 +92,6 @@ internal class PreviewKeyboardHost(private val context: Context) : KeyboardHost 
         },
         observer = object : TypingObserver {
             override fun onTextChanged(session: EditorSession, query: CandidateQuery) = Unit
-            override fun pendingAutoCorrection(session: EditorSession): AutoCorrectionDecision? = null
         }
     )
     override val clipboard: ClipboardRepository by lazy { context.clipboardRepository() }

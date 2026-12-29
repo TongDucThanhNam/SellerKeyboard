@@ -16,7 +16,6 @@ import com.terasumi.sellerkeyboard.performance.trace
 data class CandidateState(
     val sessionId: Long = 0,
     val candidates: List<TextCandidate> = emptyList(),
-    val autoCorrection: AutoCorrectionDecision? = null,
     val displayTraceCookie: Int? = null
 )
 
@@ -44,9 +43,9 @@ class CandidateController(
         // The answer comes back to the thread of the requests, so none can slip in between the
         // check and the update.
         queryJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            val (candidates, correction) = withContext(workerDispatcher) {
+            val candidates = withContext(workerDispatcher) {
                 performanceTracer.trace("SellerKeyboard.candidateQuery") {
-                    provider.suggest(query) to provider.autoCorrection(query)
+                    provider.suggest(query)
                 }
             }
             if (requestGeneration == generation) {
@@ -56,7 +55,6 @@ class CandidateController(
                 _state.value = CandidateState(
                     sessionId = sessionId,
                     candidates = candidates,
-                    autoCorrection = correction,
                     displayTraceCookie = displayTraceCookie.takeIf { candidates.isNotEmpty() }
                 )
             }

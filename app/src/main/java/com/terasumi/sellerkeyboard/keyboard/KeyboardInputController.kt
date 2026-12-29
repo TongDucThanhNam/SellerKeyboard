@@ -12,9 +12,9 @@ import com.terasumi.sellerkeyboard.ime.InputConnectionOps
 import com.terasumi.sellerkeyboard.ime.SelectionChange
 import com.terasumi.sellerkeyboard.ime.policy
 import com.terasumi.sellerkeyboard.settings.KeyboardLanguageMode
-import com.terasumi.sellerkeyboard.suggestion.AutoCorrectionDecision
 import com.terasumi.sellerkeyboard.suggestion.CandidateQuery
 import com.terasumi.sellerkeyboard.suggestion.TokenContextParser
+import com.terasumi.sellerkeyboard.vietnamese.KnownWords
 import com.terasumi.sellerkeyboard.vietnamese.TelexEngine
 import com.terasumi.sellerkeyboard.vietnamese.TelexProcessor
 import com.terasumi.sellerkeyboard.vietnamese.TonePlacement
@@ -30,7 +30,6 @@ internal interface TypingOptions {
 /** Work that follows a key press but must never delay it. */
 internal interface TypingObserver {
     fun onTextChanged(session: EditorSession, query: CandidateQuery)
-    fun pendingAutoCorrection(session: EditorSession): AutoCorrectionDecision?
 }
 
 /**
@@ -48,10 +47,11 @@ internal class KeyboardInputController(
     private val options: TypingOptions,
     private val observer: TypingObserver,
     private val isKeyboardVisible: () -> Boolean = { true },
+    englishWords: () -> KnownWords? = { null },
     nowMillis: () -> Long = System::currentTimeMillis,
     doubleTapTimeoutMillis: Long = DEFAULT_SHIFT_DOUBLE_TAP_TIMEOUT_MS
 ) {
-    private val telex = TelexProcessor(inputConnectionOps, TelexEngine { options.tonePlacement })
+    private val telex = TelexProcessor(inputConnectionOps, TelexEngine(englishWords) { options.tonePlacement })
     private val dispatcher = KeyboardActionDispatcher(
         inputConnectionOps = inputConnectionOps,
         // Feedback is given on touch-down by the key surface, not after the edit.
@@ -65,12 +65,6 @@ internal class KeyboardInputController(
         isDoubleSpacePeriodEnabled = { options.isDoubleSpacePeriodOn }
     )
     private var lastShiftTapTime = 0L
-
-    /** The word corrected by the previous key press, while Backspace can still take that back. */
-    private var correctedWord: String? = null
-
-    /** A word whose correction was taken back; correcting it again would fight the user. */
-    private var rejectedCorrection: String? = null
 
     val composingText: String get() = telex.composingText
 
@@ -104,8 +98,6 @@ internal class KeyboardInputController(
     fun startSession(keepSurface: Boolean) {
         telex.resetComposing()
         lastShiftTapTime = 0L
-        correctedWord = null
-        rejectedCorrection = null
         val session = sessionProvider()
         val policy = session.policy()
         val current = runtime.state.value
@@ -131,11 +123,8 @@ internal class KeyboardInputController(
 
     fun perform(action: KeyboardAction) {
         val session = sessionProvider()
-        if (action == KeyboardAction.Delete && correctedWord != null) rejectedCorrection = correctedWord
-        val effectiveAction = if (action == KeyboardAction.Space) spaceOrCorrection(session) else action
-        correctedWord = (effectiveAction as? KeyboardAction.ApplyAutoCorrection)?.original
         val result = dispatcher.dispatchRuntime(
-            action = effectiveAction,
+            action = action,
             state = runtime.state.value,
             lastShiftTapTime = lastShiftTapTime
         )
@@ -174,14 +163,6 @@ internal class KeyboardInputController(
         if (isKeyboardVisible()) refresh()
     }
 
-    private fun spaceOrCorrection(session: EditorSession): KeyboardAction {
-        val correction = observer.pendingAutoCorrection(session) ?: return KeyboardAction.Space
-        if (correction.original == rejectedCorrection) return KeyboardAction.Space
-        val token = TokenContextParser.parse(inputConnectionOps.getTextBeforeCursor()).currentToken
-        if (token != correction.original) return KeyboardAction.Space
-        return KeyboardAction.ApplyAutoCorrection(correction.original, correction.replacement)
-    }
-
     private fun KeyboardRuntimeState.withAutomaticShift(session: EditorSession): KeyboardRuntimeState {
         val policy = session.policy()
         if (shiftMode == ShiftMode.CAPS_LOCK || !policy.canAutoCapitalize) return this
@@ -206,7 +187,10 @@ internal class KeyboardInputController(
             CandidateQuery(
                 currentToken = context.currentToken,
                 previousToken = context.previousToken,
-                rawTelexToken = telex.rawSyllable.takeIf(String::isNotBlank)
+                rawTelexToken = telex.rawSyllable.takeIf {
+                    telex.isComposing && telex.composingText == context.currentToken
+                },
+                isEnglish = !isTelexActive
             )
         )
     }

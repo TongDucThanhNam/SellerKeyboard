@@ -7,7 +7,7 @@ import org.junit.Test
 class CandidateCorpusEvaluationTest {
     @Test
     fun syntheticBilingualSellerCorpus_meetsIndependentTop3AndProtectionGates() {
-        val engine = LocalCandidateEngine()
+        val engine = LocalCandidateEngine(englishWords = { TestEnglishWords.words })
         val vietnameseTargets = listOf(
             "bạn", "cảm", "chào", "khoản", "còn", "đặt", "địa", "đơn", "đổi", "giá",
             "giảm", "giao", "hàng", "khách", "khuyến", "miễn", "nhận", "phẩm", "shop",
@@ -43,8 +43,7 @@ class CandidateCorpusEvaluationTest {
         }
         val protectedMutations = protectedCases.count { token ->
             val result = engine.suggest(CandidateQuery(token)).singleOrNull()
-            result?.text != token || result.kind != CandidateKind.PROTECTED_TOKEN ||
-                engine.autoCorrection(CandidateQuery(token)) != null
+            result?.text != token || result.kind != CandidateKind.PROTECTED_TOKEN
         }
 
         val recall = recalled.toDouble() / labeledCases.size

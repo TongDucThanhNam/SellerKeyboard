@@ -29,11 +29,6 @@ sealed class KeyboardAction {
         val text: String,
         val completesWord: Boolean
     ) : KeyboardAction()
-    data class ApplyAutoCorrection(
-        val original: String,
-        val corrected: String,
-        val trailingText: String = " "
-    ) : KeyboardAction()
     data class InsertTemplate(
         val text: String,
         val replacesShortcut: Boolean = false

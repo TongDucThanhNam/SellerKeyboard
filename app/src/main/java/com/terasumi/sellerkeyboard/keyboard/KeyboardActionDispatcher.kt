@@ -4,7 +4,7 @@ import com.terasumi.sellerkeyboard.ime.EditorSession
 import com.terasumi.sellerkeyboard.ime.InputConnectionOps
 import com.terasumi.sellerkeyboard.seller.SlashShortcutPolicy
 import com.terasumi.sellerkeyboard.seller.TemplateInsertionUndoTracker
-import com.terasumi.sellerkeyboard.suggestion.AutoCorrectionUndoTracker
+import com.terasumi.sellerkeyboard.suggestion.ReplacementUndoTracker
 import com.terasumi.sellerkeyboard.suggestion.TokenContextParser
 import com.terasumi.sellerkeyboard.vietnamese.TelexProcessor
 
@@ -26,7 +26,7 @@ internal class KeyboardActionDispatcher(
     private val nowMillis: () -> Long = { System.currentTimeMillis() },
     private val editorSessionProvider: () -> EditorSession = { EditorSession.Inactive },
     private val doubleTapTimeoutMillis: Long = DEFAULT_SHIFT_DOUBLE_TAP_TIMEOUT_MS,
-    private val autoCorrectionUndoTracker: AutoCorrectionUndoTracker = AutoCorrectionUndoTracker(),
+    private val replacementUndoTracker: ReplacementUndoTracker = ReplacementUndoTracker(),
     private val templateInsertionUndoTracker: TemplateInsertionUndoTracker =
         TemplateInsertionUndoTracker(),
     private val cursorPosition: () -> Int = { UNKNOWN_CURSOR },
@@ -79,8 +79,8 @@ internal class KeyboardActionDispatcher(
 
         if (action !is KeyboardAction.PreviewDeleteBackward) deletePreviewText = null
 
-        if (action !is KeyboardAction.Delete && action !is KeyboardAction.ApplyAutoCorrection) {
-            autoCorrectionUndoTracker.clear()
+        if (action !is KeyboardAction.Delete) {
+            replacementUndoTracker.clear()
         }
         if (action !is KeyboardAction.Delete && action !is KeyboardAction.InsertTemplate) {
             templateInsertionUndoTracker.clear()
@@ -112,7 +112,7 @@ internal class KeyboardActionDispatcher(
 
             KeyboardAction.Delete -> {
                 val sessionId = editorSessionProvider().id
-                if (autoCorrectionUndoTracker.undoIfAvailable(sessionId, inputConnectionOps)) {
+                if (replacementUndoTracker.undoIfAvailable(sessionId, inputConnectionOps)) {
                     Unit
                 } else if (templateInsertionUndoTracker.undoIfAvailable(sessionId, inputConnectionOps)) {
                     Unit
@@ -189,29 +189,6 @@ internal class KeyboardActionDispatcher(
                         finishTelexAsShown()
                         inputConnectionOps.replaceBeforeCursor(word.length, replacement)
                     }
-                }
-            }
-
-            is KeyboardAction.ApplyAutoCorrection -> {
-                finishTelexAsShown()
-                val wordStart = cursorPosition() - action.original.length
-                val replacement = action.corrected + action.trailingText
-                val applied = inputConnectionOps.replaceBeforeCursor(
-                    beforeUtf16Length = action.original.length,
-                    replacement = replacement
-                )
-                if (applied) {
-                    inputConnectionOps.notifyCorrection(
-                        offset = wordStart,
-                        oldText = action.original,
-                        newText = action.corrected
-                    )
-                    autoCorrectionUndoTracker.record(
-                        sessionId = editorSessionProvider().id,
-                        original = action.original,
-                        corrected = action.corrected,
-                        trailingText = action.trailingText
-                    )
                 }
             }
 
@@ -316,10 +293,10 @@ internal class KeyboardActionDispatcher(
     private fun endSentence() {
         if (!inputConnectionOps.replaceBeforeCursor(1, ". ")) return
         // An immediate Backspace gives the two spaces back.
-        autoCorrectionUndoTracker.record(
+        replacementUndoTracker.record(
             sessionId = editorSessionProvider().id,
             original = "  ",
-            corrected = ".",
+            replacement = ".",
             trailingText = " "
         )
     }

@@ -191,32 +191,6 @@ class KeyboardActionDispatcherTest {
     }
 
     @Test
-    fun autocorrectionAndImmediateBackspace_restoreExactOriginal() {
-        val fake = FakeImeConnection(textBeforeCursor = "shipping ")
-        val dispatcher = KeyboardActionDispatcher(
-            inputConnectionOps = InputConnectionOps { fake },
-            performHaptic = {},
-            editorSessionProvider = { EditorSession.Inactive.copy(id = 7) }
-        )
-        val state = KeyboardRuntimeState()
-
-        dispatcher.dispatchRuntime(
-            KeyboardAction.ApplyAutoCorrection("shipipng", "shipping"),
-            state,
-            0L
-        )
-        dispatcher.dispatchRuntime(KeyboardAction.Delete, state, 0L)
-
-        assertEquals(
-            listOf(
-                "beginBatch", "delete:8:0", "commit:shipping :1", "endBatch",
-                "beginBatch", "delete:9:0", "commit:shipipng:1", "endBatch"
-            ),
-            fake.calls
-        )
-    }
-
-    @Test
     fun translationRestore_onlyReplacesTheExactImmediateTranslation() {
         val matching = FakeImeConnection(textBeforeCursor = "Hello")
         val dispatcher = KeyboardActionDispatcher(

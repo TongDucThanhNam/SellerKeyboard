@@ -1,7 +1,6 @@
 package com.terasumi.sellerkeyboard.suggestion
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -17,8 +16,7 @@ class LocalCandidateEngineTest {
     )
     private val engine = LocalCandidateEngine(
         dictionary = dictionary,
-        nextWords = mapOf("cảm" to listOf("ơn"), "đơn" to listOf("hàng")),
-        correctionThreshold = 0.70
+        nextWords = mapOf("cảm" to listOf("ơn"), "đơn" to listOf("hàng"))
     )
 
     @Test
@@ -38,34 +36,13 @@ class LocalCandidateEngineTest {
             val suggestions = engine.suggest(CandidateQuery(currentToken = token))
             assertEquals(CandidateKind.PROTECTED_TOKEN, suggestions.single().kind)
             assertEquals(token, suggestions.single().text)
-            assertNull(engine.autoCorrection(CandidateQuery(currentToken = token)))
         }
     }
 
     @Test
-    fun transpositionCorrection_meetsConfidenceThreshold() {
-        val decision = engine.autoCorrection(CandidateQuery(currentToken = "shipipng"))
-        assertEquals("shipping", decision?.replacement)
-        assertTrue((decision?.confidence ?: 0.0) >= 0.70)
-    }
-
-    @Test
-    fun validWordsOutsideSmallSellerLexicon_areNotAggressivelyCorrected() {
-        val engineWithNextWords = LocalCandidateEngine(
-            dictionary = dictionary,
-            nextWords = mapOf("thank" to listOf("you")),
-            correctionThreshold = 0.70
-        )
-
-        assertNull(engineWithNextWords.autoCorrection(CandidateQuery(currentToken = "thank")))
-        assertNull(engineWithNextWords.autoCorrection(CandidateQuery(currentToken = "shopping")))
-    }
-
-    @Test
-    fun sensitiveQuery_returnsNoCandidatesOrCorrection() {
+    fun sensitiveQuery_returnsNoCandidates() {
         val query = CandidateQuery(currentToken = "shipipng", isSensitive = true)
         assertTrue(engine.suggest(query).isEmpty())
-        assertNull(engine.autoCorrection(query))
     }
 
     @Test
@@ -77,7 +54,7 @@ class LocalCandidateEngineTest {
 
     @Test
     fun unmarkedLetters_findMarkedWords_butTypedMarksAreRespected() {
-        val lexicon = LocalCandidateEngine()
+        val lexicon = LocalCandidateEngine(englishWords = { TestEnglishWords.words })
         assertTrue("giá" in lexicon.texts("gia"))
         assertTrue("được" in lexicon.texts("duoc"))
         assertTrue("đơn" in lexicon.texts("đơ"))
@@ -87,7 +64,7 @@ class LocalCandidateEngineTest {
 
     @Test
     fun thePreviousWord_decidesBetweenWordsWithTheSameLetters() {
-        val lexicon = LocalCandidateEngine()
+        val lexicon = LocalCandidateEngine(englishWords = { TestEnglishWords.words })
         assertEquals("giá", lexicon.texts("gia", previous = "giảm").first())
         assertEquals("khoản", lexicon.texts("khoa", previous = "chuyển").first())
         assertEquals("nhiêu", lexicon.texts("nh", previous = "bao").first())
@@ -96,7 +73,7 @@ class LocalCandidateEngineTest {
 
     @Test
     fun suggestions_followTheCapitalsOfTheTypedWord() {
-        val lexicon = LocalCandidateEngine()
+        val lexicon = LocalCandidateEngine(englishWords = { TestEnglishWords.words })
         assertTrue("Không" in lexicon.texts("K"))
         assertTrue("Giá" in lexicon.texts("Gia"))
         assertTrue("GIÁ" in lexicon.texts("GIA"))
@@ -104,7 +81,7 @@ class LocalCandidateEngineTest {
 
     @Test
     fun aFinishedVietnameseWord_staysTheFirstChoice() {
-        val lexicon = LocalCandidateEngine()
+        val lexicon = LocalCandidateEngine(englishWords = { TestEnglishWords.words })
         listOf("bạn", "giá", "được", "hàng", "chuyển").forEach { word ->
             assertEquals(word, lexicon.texts(word).first())
         }
@@ -112,30 +89,67 @@ class LocalCandidateEngineTest {
 
     @Test
     fun theTypedText_isAlwaysOnOffer() {
-        val lexicon = LocalCandidateEngine()
+        val lexicon = LocalCandidateEngine(englishWords = { TestEnglishWords.words })
         listOf("nghiem", "Zxq", "ngoằn", "lan").forEach { word ->
             assertTrue(word, word in lexicon.texts(word))
         }
     }
 
     @Test
-    fun anEnglishWordThatTelexChanged_isOfferedAsTyped() {
-        val suggestions = LocalCandidateEngine()
-            .suggest(CandidateQuery(currentToken = "oder", rawTelexToken = "order"))
-        assertEquals("order", suggestions.first().text)
-        assertEquals(4, suggestions.first().replaceBeforeUtf16)
+    fun aMisspeltEnglishWord_isAnsweredWithTheRightOneFirst() {
+        val expected = mapOf(
+            "reccommend" to "recommend", "neccesary" to "necessary", "enviroment" to "environment",
+            "Definately" to "Definitely", "RECIEVE" to "RECEIVE", "iphon" to "iPhone", "tiktk" to "TikTok"
+        )
+        expected.forEach { (typed, meant) ->
+            assertEquals(meant, engineWithEnglish.texts(typed).first())
+            assertEquals(typed.length, engineWithEnglish.suggest(CandidateQuery(typed)).first().replaceBeforeUtf16)
+        }
     }
 
     @Test
-    fun aSlipOfTheFinger_isSuggestedButNeverAppliedToVietnamese() {
-        val lexicon = LocalCandidateEngine()
-        assertTrue("hàng" in lexicon.texts("hnag"))
-        val vietnamese = listOf(
-            "hnag", "khong", "duoc", "nghieng", "thuong", "nguyen", "form", "text", "nghiêgn", "toán", "Trang"
-        )
-        vietnamese.forEach { word ->
-            assertNull(word, lexicon.autoCorrection(CandidateQuery(currentToken = word)))
+    fun anEnglishWord_isFoundBeforeItIsFinished() {
+        assertEquals("recommend", engineWithEnglish.texts("reccom").first())
+        assertTrue("schedule" in engineWithEnglish.texts("sche"))
+        assertTrue("shop" in engineWithEnglish.texts("sh"))
+    }
+
+    @Test
+    fun lettersThatMayBeVietnamese_keepOnePlaceForEnglish() {
+        // Telex shows "mót", "hót" and "lít" for these keys.
+        assertEquals("most", engineWithEnglish.texts("mót", raw = "most").first())
+        assertTrue("mót" in engineWithEnglish.texts("mót", raw = "most"))
+        assertEquals(listOf("cả", "car"), engineWithEnglish.texts("cả", raw = "car").let { listOf(it.first(), it.last()) })
+        assertEquals("month", engineWithEnglish.texts("mont").first())
+        assertEquals("money", engineWithEnglish.texts("mon").last())
+        assertTrue("their" in engineWithEnglish.texts("thiẻ", raw = "thier"))
+    }
+
+    @Test
+    fun vietnameseWords_areNotDisturbedByUnlikelyEnglish() {
+        listOf("bạn" to "banj", "giá" to "gias", "nhé" to "nhes", "được" to "dduowcj", "gửi" to "guiwr").forEach { (word, keys) ->
+            val texts = engineWithEnglish.texts(word, raw = keys)
+            assertEquals(word, texts.first())
+            assertTrue("$texts", texts.none { text -> text.length > 2 && text.all { it in 'a'..'z' } })
         }
+    }
+
+    @Test
+    fun withVietnameseOff_everyPlaceIsForEnglish() {
+        val query = CandidateQuery(currentToken = "mont", isEnglish = true)
+        assertTrue(engineWithEnglish.suggest(query).map { it.text }.containsAll(listOf("month", "months")))
+    }
+
+    @Test
+    fun aSlipInAVietnameseWord_isStillSuggested() {
+        assertTrue("hàng" in engineWithEnglish.texts("hnag"))
+    }
+
+    @Test
+    fun suggestionsWorkBeforeTheEnglishWordsAreLoaded() {
+        val engine = LocalCandidateEngine(englishWords = { null })
+        assertEquals(listOf("reccommend"), engine.texts("reccommend"))
+        assertTrue("không" in engine.texts("k"))
     }
 
     @Test
@@ -148,7 +162,7 @@ class LocalCandidateEngineTest {
 
     @Test
     fun aQuery_isFastEnoughForEveryKeyPress() {
-        val lexicon = LocalCandidateEngine()
+        val lexicon = LocalCandidateEngine(englishWords = { TestEnglishWords.words })
         val prefixes = listOf("k", "gi", "hàn", "chuy", "ngh", "deliv", "zzzz")
         repeat(300) { prefixes.forEach { lexicon.texts(it, previous = "đơn") } }
         val start = System.nanoTime()
@@ -158,8 +172,10 @@ class LocalCandidateEngineTest {
         assertTrue("$microsPerQuery µs", microsPerQuery < 2_000)
     }
 
-    private fun LocalCandidateEngine.texts(token: String, previous: String? = null) =
-        suggest(CandidateQuery(currentToken = token, previousToken = previous)).map { it.text }
+    private val engineWithEnglish = LocalCandidateEngine(englishWords = { TestEnglishWords.words })
+
+    private fun LocalCandidateEngine.texts(token: String, previous: String? = null, raw: String? = null) =
+        suggest(CandidateQuery(currentToken = token, previousToken = previous, rawTelexToken = raw)).map { it.text }
 
     private fun LocalCandidateEngine.nextTexts(previous: String) = texts("", previous)
 }

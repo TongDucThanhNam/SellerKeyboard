@@ -7,17 +7,18 @@ import kotlin.math.abs
 import kotlin.math.ln
 
 /**
- * Suggestions from a word list on the device.
+ * Suggestions from word lists on the device.
  *
- * The list is taken apart once, on the worker thread of the first query; after that a key press
- * only compares strings.
+ * Someone who writes Vietnamese knows how to spell it, but may not know how to spell the English
+ * word in the middle of the sentence. So letters that cannot be Vietnamese are answered with
+ * English words, however they are misspelt, and letters that can be keep one place for English.
  */
-class LocalCandidateEngine(
+internal class LocalCandidateEngine(
     private val dictionary: Map<String, Int> = SellerLexicon.words,
     private val nextWords: Map<String, List<String>> = SellerLexicon.nextWords,
     private val commonNextWords: List<String> = emptyList(),
     private val personalWords: () -> Set<String> = { emptySet() },
-    private val correctionThreshold: Double = 0.72
+    private val englishWords: () -> EnglishWords? = { null }
 ) : CandidateProvider {
     private class Entry(val word: String, val frequency: Double, val kind: CandidateKind) {
         val key = WordKey.of(word)
@@ -25,15 +26,6 @@ class LocalCandidateEngine(
 
     private val entries: List<Entry> by lazy {
         dictionary.map { (word, count) -> Entry(word, relativeFrequency(count), CandidateKind.DICTIONARY) }
-    }
-    private val knownLetters: Set<String> by lazy {
-        buildSet {
-            entries.forEach { add(it.key.letters) }
-            nextWords.forEach { (word, followers) ->
-                add(WordKey.of(word).letters)
-                followers.forEach { add(WordKey.of(it).letters) }
-            }
-        }
     }
     private val nextWordsByLowercase: Map<String, List<String>> by lazy {
         nextWords.mapKeys { it.key.lowercase(Locale.ROOT) }
@@ -48,35 +40,98 @@ class LocalCandidateEngine(
         }
 
         val likelyNext = query.previousToken?.let(::followersOf).orEmpty()
-        val matches = completions(token, likelyNext)
-        val others = matches.ifEmpty { corrections(token) }
+        val completions = completions(token, likelyNext)
+        val ownWords = completions.ifEmpty { corrections(token) }
             .filterNot { it.text.equals(token, ignoreCase = true) }
             .sortedWith(compareByDescending<TextCandidate> { it.score }.thenBy { it.text })
-        val typed = typedCandidate(token, query.rawTelexToken, matches)
-        // What was typed is always on offer: accepting it ends the word without changing it.
-        return (others.take(query.maxResults - 1) + typed)
-            .sortedByDescending(TextCandidate::score)
+        val syllable = if (query.isEnglish) Syllable.IMPOSSIBLE else syllableOf(token)
+        return if (syllable == Syllable.IMPOSSIBLE) {
+            englishFirst(query, token, ownWords)
+        } else {
+            vietnameseFirst(query, token, ownWords, completions, syllable)
+        }
     }
 
-    override fun autoCorrection(query: CandidateQuery): AutoCorrectionDecision? {
-        val original = query.currentToken
-        if (query.isSensitive || original.length < MIN_CORRECTED_LENGTH) return null
-        if (ProtectedTokenClassifier.isProtected(original)) return null
-        // Marks are typed on purpose, and an unmarked Vietnamese syllable may be meant as it is.
-        if (!original.all { it in 'a'..'z' || it in 'A'..'Z' }) return null
-        val letters = original.lowercase(Locale.ROOT)
-        if (letters in knownLetters || personalWords().any { WordKey.of(it).letters == letters }) return null
-        val (initial, rime) = VietnameseOrthography.split(letters)
-        if (rime.isNotEmpty() && VietnameseOrthography.isViable(initial, rime)) return null
+    private fun englishFirst(
+        query: CandidateQuery,
+        token: String,
+        ownWords: List<TextCandidate>
+    ): List<TextCandidate> {
+        val english = englishWords()?.search(query.keys(token), query.maxResults).orEmpty()
+            .map { it.toCandidate(token) }
+        val ranked = if (ownWords.firstOrNull()?.kind == CandidateKind.CORRECTION) {
+            english.take(1) + ownWords.take(1) + english.drop(1)
+        } else {
+            ownWords.take(query.maxResults - 1) + english
+        }
+        // Without better ideas what was typed is on offer: accepting it only ends the word.
+        val typed = TextCandidate(token, CandidateKind.TYPED, 0.0, token.length)
+        return (ranked + typed).distinctBy { it.text.lowercase(Locale.ROOT) }.take(query.maxResults)
+    }
 
-        // Any other edit could be a word this short list does not know: shopping is not shipping.
-        val correction = corrections(original).firstOrNull { candidate ->
-            candidate.text.all { it.code < 0x80 } &&
-                isSingleAdjacentTransposition(letters, candidate.text.lowercase(Locale.ROOT))
-        } ?: return null
-        val confidence = 1.0 - 1.0 / original.length
-        if (confidence < correctionThreshold) return null
-        return AutoCorrectionDecision(original, correction.text, confidence)
+    private fun vietnameseFirst(
+        query: CandidateQuery,
+        token: String,
+        ownWords: List<TextCandidate>,
+        completions: List<TextCandidate>,
+        syllable: Syllable
+    ): List<TextCandidate> {
+        val typed = typedCandidate(token, query.rawTelexToken, completions)
+        val english = englishFor(query.keys(token), token, syllable)
+            ?.takeIf { word -> ownWords.none { it.text.equals(word.text, ignoreCase = true) } }
+        val places = query.maxResults - if (english == null) 1 else 2
+        val vietnamese = (ownWords.take(places.coerceAtLeast(0)) + typed)
+            .sortedByDescending(TextCandidate::score)
+        return when {
+            english == null -> vietnamese
+            // An English word that Telex has turned into something Vietnamese does not know.
+            english.kind == CandidateKind.TYPED && typed.score == 0.0 -> listOf(english) + vietnamese
+            else -> vietnamese + english
+        }.take(query.maxResults)
+    }
+
+    /** The English word to offer next to the Vietnamese ones, if there is a likely one. */
+    private fun englishFor(keys: String, token: String, syllable: Syllable): TextCandidate? {
+        val words = englishWords() ?: return null
+        if (keys != token && words.frequencyOf(keys) >= COMMON_ENGLISH) {
+            return TextCandidate(keys, CandidateKind.TYPED, 0.0, token.length)
+        }
+        if (keys.length < MIN_KEYS_FOR_ENGLISH) return null
+        val allowsMistakes = syllable == Syllable.UNFINISHED && keys.length > MIN_CORRECTED_LENGTH
+        return words.search(keys, maxResults = 2, allowsMistakes)
+            .firstOrNull { !it.text.equals(token, ignoreCase = true) && it.score >= COMMON_ENGLISH - 2 * keys.length }
+            ?.toCandidate(token)
+    }
+
+    /** The keys behind [token], which are not the same letters once Telex has added marks. */
+    private fun CandidateQuery.keys(token: String): String = rawTelexToken?.takeIf(String::isNotBlank) ?: token
+
+    private fun EnglishMatch.toCandidate(token: String) = TextCandidate(
+        text = matchCase(token, text),
+        kind = if (cost == 0) CandidateKind.DICTIONARY else CandidateKind.CORRECTION,
+        score = 0.0,
+        replaceBeforeUtf16 = token.length
+    )
+
+    private enum class Syllable { WHOLE, UNFINISHED, IMPOSSIBLE }
+
+    /** Whether [token] is a Vietnamese syllable, or can still become one. */
+    private fun syllableOf(token: String): Syllable {
+        var hasTone = false
+        val letters = token.map { char ->
+            val (letter, tone) = VietnameseOrthography.withoutTone(char.lowercaseChar())
+            if (tone != null) hasTone = true
+            letter
+        }.joinToString("")
+        val (initial, rime) = VietnameseOrthography.split(letters)
+        return when {
+            rime.isEmpty() ->
+                if (VietnameseOrthography.isStartOfInitial(initial)) Syllable.UNFINISHED else Syllable.IMPOSSIBLE
+            !VietnameseOrthography.isViable(initial, rime) -> Syllable.IMPOSSIBLE
+            VietnameseOrthography.isSyllable(initial, rime) &&
+                (hasTone || !VietnameseOrthography.isStopCoda(rime)) -> Syllable.WHOLE
+            else -> Syllable.UNFINISHED
+        }
     }
 
     private fun completions(token: String, likelyNext: List<String>): List<TextCandidate> {
@@ -104,11 +159,6 @@ class LocalCandidateEngine(
         rawTelexToken: String?,
         matches: List<TextCandidate>
     ): TextCandidate {
-        val raw = rawTelexToken?.takeIf { it.isNotBlank() && !it.equals(token, ignoreCase = true) }
-        if (raw != null && raw.lowercase(Locale.ROOT) in dictionary) {
-            // An English word that Telex has turned into something else.
-            return TextCandidate(raw, CandidateKind.TYPED, 0.96, token.length)
-        }
         val known = matches.firstOrNull { it.text.equals(token, ignoreCase = true) }
         val hasMarks = token.any { it.code >= 0x80 }
         val score = when {
@@ -116,7 +166,8 @@ class LocalCandidateEngine(
             known != null -> known.score + 0.1
             else -> 0.0
         }
-        val kind = if (raw != null) CandidateKind.TELEX_NORMALIZED else CandidateKind.TYPED
+        val isTelex = rawTelexToken != null && rawTelexToken != token
+        val kind = if (isTelex) CandidateKind.TELEX_NORMALIZED else CandidateKind.TYPED
         return TextCandidate(token, kind, score, token.length)
     }
 
@@ -154,12 +205,18 @@ class LocalCandidateEngine(
     /** One capital is the start of a sentence; only two or more mean "all capitals". */
     private fun matchCase(original: String, replacement: String): String = when {
         original.length > 1 && original.all(Char::isUpperCase) -> replacement.uppercase(Locale.ROOT)
+        // iPhone and TikTok have their own.
+        replacement.any(Char::isUpperCase) -> replacement
         original.first().isUpperCase() -> replacement.replaceFirstChar(Char::uppercase)
         else -> replacement
     }
 
     private companion object {
         const val MIN_CORRECTED_LENGTH = 4
+        const val MIN_KEYS_FOR_ENGLISH = 3
+
+        /** A frequency of [EnglishWords]; about the ten thousand most common words have it. */
+        const val COMMON_ENGLISH = 165
         const val PERSONAL_FREQUENCY = 0.95
         const val FOLLOWS_PREVIOUS_WORD = 0.4
 

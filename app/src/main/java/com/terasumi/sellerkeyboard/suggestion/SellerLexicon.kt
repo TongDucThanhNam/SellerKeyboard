@@ -1,8 +1,8 @@
 package com.terasumi.sellerkeyboard.suggestion
 
 /**
- * Words for shop owners chatting in Vietnamese with some English mixed in. Written by hand for
- * this app; nothing is learned from what the user types.
+ * Words for shop owners chatting in Vietnamese; [EnglishWords] has the English ones. Written by
+ * hand for this app; nothing is learned from what the user types.
  */
 internal object SellerLexicon {
     /** Vietnamese syllables, roughly from the most to the least common in chat. */
@@ -64,22 +64,6 @@ internal object SellerLexicon {
         nghe máy bấm chuyển cuộc bận bịu rồi rãi ngại cứu khẩn cấp
     """
 
-    /** English that sellers mix in, plus the short words around it. */
-    private const val ENGLISH = """
-        the you and for order shipping price available size stock color thanks thank hello please product
-        customer payment delivery discount return refund cancel checkout tracking warranty seller cash
-        new sale free gift store status today tomorrow message address phone number email name photo image
-        quality small medium large black white blue green pink brown grey yellow orange purple
-        have this that with your our are can will not yes sorry welcome how much what when where which
-        want need send sent receive received confirm confirmed paid pay bank transfer deposit balance
-        original brand model material cotton leather silk length width weight packing package invoice
-        minimum quantity wholesale retail promotion coupon voucher review feedback support service
-        questions question again soon later still only just about more best good great nice love
-        home work office shop shopping online website account password update change exchange
-        morning afternoon evening night week month weekend monday friday sunday
-        samsung iphone android google facebook instagram messenger telegram
-    """
-
     /** Pairs that belong together, the more common continuation of a word first. */
     private const val PAIRS = """
         xin chào, xin lỗi, xin phép, cảm ơn, cám ơn, chào bạn, chào chị, chào anh, chào shop, dạ vâng, dạ shop, dạ có,
@@ -110,13 +94,7 @@ internal object SellerLexicon {
     val commonNextWords: List<String> = listOf("ạ", "nhé", "không")
 
     val words: Map<String, Int> by lazy {
-        // English words are rarer in this chat than Vietnamese ones of the same rank.
-        val vietnamese = VIETNAMESE.words().distinct()
-        val english = ENGLISH.words().distinct()
-        buildMap {
-            vietnamese.forEachIndexed { index, word -> put(word, frequency(index)) }
-            english.forEachIndexed { index, word -> putIfAbsent(word, frequency(index * 3 + 60)) }
-        }
+        VIETNAMESE.words().distinct().withIndex().associate { (index, word) -> word to frequency(index) }
     }
 
     val nextWords: Map<String, List<String>> by lazy {

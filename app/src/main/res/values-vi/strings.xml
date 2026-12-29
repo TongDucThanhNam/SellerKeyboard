@@ -279,6 +279,9 @@
     <string name="settings_words_clear">Xoá hết từ của tôi</string>
     <string name="settings_words_clear_title">Xoá hết từ của bạn?</string>
     <string name="settings_words_clear_message">Bạn không thể hoàn tác việc này.</string>
+    <string name="settings_word_source">Nguồn từ tiếng Anh</string>
+    <string name="settings_word_source_summary">SCOWL và Google Books, kèm giấy phép</string>
+    <string name="close">Đóng</string>
     <string name="settings_clipboard_history">Lưu nội dung đã sao chép</string>
     <string name="settings_clipboard_history_summary">Bỏ qua mã OTP, số thẻ và tin có nhắc đến mật khẩu</string>
     <string name="settings_clipboard_delete">Tự xoá sau</string>

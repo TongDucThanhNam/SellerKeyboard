@@ -78,6 +78,7 @@ internal object VietnameseOrthography {
         closedRimes.filter { it.first() !in "uư" } +
         listOf("yt", "yn", "ynh", "ych", "yêt", "yp", "yu", "ya")
 
+    private val rimes = (openRimes + closedRimes).toSet()
     private val viable = viablePrefixes(openRimes + closedRimes)
     private val viableAfterQu = viablePrefixes(quRimes)
 
@@ -109,6 +110,9 @@ internal object VietnameseOrthography {
         return letters.substring(0, cut) to letters.substring(cut)
     }
 
+    /** True for "t", "th" and "ngh", but not for "sh" or "cl". */
+    fun isStartOfInitial(consonants: String): Boolean = initials.any { it.startsWith(consonants) }
+
     /**
      * True when [initial] + [rime] is a syllable, or can still become one by typing further
      * letters or shape keys.
@@ -134,6 +138,13 @@ internal object VietnameseOrthography {
         }
         val yRimeFits = !(rime.length > 1 && first == 'y') || effectiveInitial.isEmpty()
         return spellingFits && yRimeFits && rime in viable
+    }
+
+    /** True when nothing is missing any more, neither a letter nor a shape mark. */
+    fun isSyllable(initial: String, rime: String): Boolean = isViable(initial, rime) && when (initial) {
+        "qu" -> rime in quRimes
+        "gi" -> rime in rimes || "i$rime" in rimes || "iê${rime.removePrefix("ê")}" in rimes
+        else -> rime in rimes
     }
 
     /** Index inside [rime] of the vowel that carries the tone. */

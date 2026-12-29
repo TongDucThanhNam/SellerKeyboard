@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -43,6 +47,8 @@ import com.terasumi.sellerkeyboard.settings.KeyboardSettingsRepository
 import com.terasumi.sellerkeyboard.settings.KeyboardThemeMode
 import com.terasumi.sellerkeyboard.settings.OneHandedSide
 import com.terasumi.sellerkeyboard.suggestion.SharedPreferencesPersonalDictionary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Everything that changes how the keyboard looks and types. An open keyboard follows at once. */
 @Composable
@@ -234,7 +240,9 @@ private fun SuggestionSettings(preferences: KeyboardPreferences, onChange: (Keyb
     var words by remember { mutableStateOf(dictionary.words()) }
     var newWord by rememberSaveable { mutableStateOf("") }
     var isConfirmingClear by remember { mutableStateOf(false) }
+    var isShowingSource by rememberSaveable { mutableStateOf(false) }
 
+    if (isShowingSource) WordSourceDialog(onDismiss = { isShowingSource = false })
     if (isConfirmingClear) {
         ConfirmDialog(
             title = stringResource(R.string.settings_words_clear_title),
@@ -299,7 +307,38 @@ private fun SuggestionSettings(preferences: KeyboardPreferences, onChange: (Keyb
                 }
             }
         }
+        FieldDivider()
+        LinkRow(
+            title = stringResource(R.string.settings_word_source),
+            summary = stringResource(R.string.settings_word_source_summary),
+            onClick = { isShowingSource = true }
+        )
     }
+}
+
+/** The notices that the sources of the English words ask to pass on. */
+@Composable
+private fun WordSourceDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val notice by produceState("") {
+        value = withContext(Dispatchers.IO) {
+            context.assets.open(WORD_SOURCE_NOTICE).bufferedReader().use { it.readText() }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_word_source)) },
+        text = {
+            Text(
+                text = notice,
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                style = MaterialTheme.typography.bodySmall
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+        }
+    )
 }
 
 /** The tools of the keyboard toolbar: which ones are shown, and in which order. */
@@ -375,3 +414,4 @@ internal fun heightChoices() = listOf(
 private val CLIPBOARD_DAYS = listOf(1, 7, 30, 0)
 
 private const val SETTINGS_TOOL = "settings"
+private const val WORD_SOURCE_NOTICE = "licenses/english_words.txt"

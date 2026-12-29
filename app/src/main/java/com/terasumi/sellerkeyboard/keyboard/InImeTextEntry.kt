@@ -48,6 +48,7 @@ import com.terasumi.sellerkeyboard.ime.InputFieldKind
 import com.terasumi.sellerkeyboard.keyboard.theme.KeyboardColors
 import com.terasumi.sellerkeyboard.keyboard.theme.LightKeyboardColors
 import com.terasumi.sellerkeyboard.settings.OneHandedSide
+import com.terasumi.sellerkeyboard.suggestion.EnglishDictionary
 import com.terasumi.sellerkeyboard.vietnamese.TelexEngine
 import com.terasumi.sellerkeyboard.vietnamese.TelexProcessor
 
@@ -193,8 +194,17 @@ internal fun InImeTextEntry(
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     val currentOnDone by rememberUpdatedState(onDone)
     val currentTyping by rememberUpdatedState(typing)
+    val word = remember { InImeWord(TelexEngine({ EnglishDictionary.words })) }
+    val finish = remember {
+        {
+            val text = currentValue()
+            val finished = word.finish(text)
+            if (finished != text) currentOnValueChange(finished)
+            currentOnDone()
+        }
+    }
     DisposableEffect(typing.entry, label) {
-        val field = InImeEntryField(label, { currentValue() }, { currentOnValueChange(it) }, { currentOnDone() })
+        val field = InImeEntryField(label, { currentValue() }, { currentOnValueChange(it) }, finish)
         typing.entry.field = field
         onDispose { if (typing.entry.field === field) typing.entry.field = null }
     }
@@ -205,7 +215,6 @@ internal fun InImeTextEntry(
     }
     val input = remember {
         object : KeyboardKeyInput {
-            private val telex = TelexEngine()
             private var lastShiftMillis = 0L
 
             override fun beginCursorGesture(): Int = NO_CURSOR
@@ -217,12 +226,14 @@ internal fun InImeTextEntry(
                 val text = currentValue()
                 when (action) {
                     is KeyboardAction.KeyPress -> {
-                        currentOnValueChange(InImeText.type(text, action.key, telex.takeIf { currentTyping.isVietnameseOn }))
+                        currentOnValueChange(
+                            if (currentTyping.isVietnameseOn) word.type(text, action.key) else text + action.key
+                        )
                         if (runtime.shiftMode == ShiftMode.ONE_SHOT) {
                             runtime = runtime.copy(shiftMode = ShiftMode.LOWERCASE)
                         }
                     }
-                    KeyboardAction.Space -> currentOnValueChange("$text ")
+                    KeyboardAction.Space -> currentOnValueChange(word.finish(text) + " ")
                     KeyboardAction.Delete -> currentOnValueChange(InImeText.deleteCharacter(text))
                     KeyboardAction.DeleteWord -> currentOnValueChange(InImeText.deleteWord(text))
                     KeyboardAction.Shift -> {
@@ -237,7 +248,7 @@ internal fun InImeTextEntry(
                         lastShiftMillis = now
                     }
                     is KeyboardAction.SwitchState -> runtime = KeyboardRuntimeState.fromKeyboardState(action.newState)
-                    KeyboardAction.Enter -> currentOnDone()
+                    KeyboardAction.Enter -> finish()
                     else -> Unit
                 }
             }
@@ -256,15 +267,37 @@ internal fun InImeTextEntry(
     }
 }
 
-internal object InImeText {
+/** Telex for the word at the end of a panel's own field. */
+internal class InImeWord(private val telex: TelexEngine) {
+    /** The keys of the last word, which its text no longer tells after "off" has become "of". */
+    private var keys = ""
+    private var shown = ""
+
     /** Adds [key] to the end of [text], as a Telex key when it continues a word. */
-    fun type(text: String, key: String, telex: TelexEngine?): String {
-        if (telex == null || !TelexProcessor.isLatinLetterKey(key)) return text + key
+    fun type(text: String, key: String): String {
+        if (!TelexProcessor.isLatinLetterKey(key)) return finish(text) + key
         val word = text.takeLastWhile(Char::isLetter)
-        val raw = if (word.isEmpty()) "" else telex.decompose(word) ?: return text + key
-        return text.dropLast(word.length) + telex.transform(raw + key)
+        val before = keysOf(word) ?: return text + key
+        keys = before + key
+        shown = telex.transform(keys)
+        return text.dropLast(word.length) + shown
     }
 
+    /** [text] once its last word is complete. */
+    fun finish(text: String): String {
+        val word = text.takeLastWhile(Char::isLetter)
+        if (word.isEmpty() || word != shown) return text
+        return text.dropLast(word.length) + telex.complete(keys)
+    }
+
+    private fun keysOf(word: String): String? = when (word) {
+        "" -> ""
+        shown -> keys
+        else -> telex.decompose(word)
+    }
+}
+
+internal object InImeText {
     fun deleteCharacter(text: String): String =
         text.dropLast(GraphemeDeletion.previousClusterUtf16Length(text))
 
