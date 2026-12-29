@@ -159,6 +159,29 @@ class SellerKeyboardServiceTest {
     }
 
     @Test
+    fun holdingShift_writesCapitals_alsoWhereTheyAreOnAlready() {
+        val ime = ImeHarness(
+            rule,
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        )
+        val shift = ime.centerOf("Shift on")
+        val toB = ime.centerOf("B") - shift
+        val toH = ime.centerOf("H") - shift
+        ime.touch(hasContentDescription("Shift on")) {
+            down(1, center)
+            listOf(toB, toH).forEach { key ->
+                down(2, center + key)
+                up(2)
+            }
+            up(1)
+        }
+        ime.deliverSelection()
+        assertEquals("BH", ime.text)
+        ime.type("b")
+        assertEquals("BHb", ime.text)
+    }
+
+    @Test
     fun aTouchJustBelowTheSpaceBar_isASpace() {
         val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
         ime.type("a")

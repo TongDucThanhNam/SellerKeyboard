@@ -35,7 +35,7 @@ States are `Lowercase`, `OneShotShift`, `HeldShift`, and `CapsLock`. Layout/surf
 | OneShotShift | Shift tap within system double-tap timeout | CapsLock | Render uppercase; expose locked state |
 | OneShotShift | Shift tap after timeout | Lowercase | Render lowercase |
 | CapsLock | Shift tap | Lowercase | Unlock |
-| OneShotShift | A letter goes down while a finger stays on Shift | HeldShift | Uppercase for every letter until that finger lifts |
+| OneShotShift, Lowercase | A letter goes down while a finger stays on Shift | HeldShift | Uppercase for every letter until that finger lifts, also where a sentence begins and touching Shift had just turned the capitals off |
 | HeldShift | The finger on Shift lifts | Lowercase, or OneShotShift where a sentence begins | None |
 | OneShotShift | Commit alphabetic code point | Auto caps evaluation | Commit uppercase and recompute cursor caps mode |
 | OneShotShift | Space, delete, cursor move, layout switch, tool open | OneShotShift unless editor caps reconciliation supersedes it | Non-letter actions do not consume the state |

@@ -168,15 +168,16 @@ internal class KeyTouchController(
         }
         if (cancelDrags()) return
         commitEarlierFingers(uptimeMillis)
-        val bounds = target.geometry.keyAt(position) ?: return
+        var bounds = target.geometry.keyAt(position) ?: return
+        if (bounds.key.role == KeyboardKeyRole.CHARACTER && holdShift()) {
+            // The same key, now as a capital.
+            bounds = target.geometry.keyAt(position) ?: bounds
+        }
         val press = Press(bounds, position, uptimeMillis)
         presses[id] = press
         target.onFeedback(press.role.feedback)
         when (press.role) {
-            KeyboardKeyRole.CHARACTER -> {
-                holdShift()
-                startHoldingCharacter(press)
-            }
+            KeyboardKeyRole.CHARACTER -> startHoldingCharacter(press)
             KeyboardKeyRole.DELETE -> startRepeatingDelete(press)
             KeyboardKeyRole.SPACE -> if (target.offersLanguageSwitch) signalHold(press)
             KeyboardKeyRole.EMOJI -> if (target.offersKeyboardSwitch) signalHold(press)
@@ -404,11 +405,12 @@ internal class KeyTouchController(
         press.drag = TrackDrag(track, step, startX = press.start.x + startDistance - step * sign(startDistance))
     }
 
-    /** Capitals until the finger on Shift lifts. */
-    private fun holdShift() {
-        val shift = presses.values.firstOrNull { it.role == KeyboardKeyRole.SHIFT && !it.isChorded } ?: return
+    /** Capitals until the finger on Shift lifts. Returns whether that starts now. */
+    private fun holdShift(): Boolean {
+        val shift = presses.values.firstOrNull { it.role == KeyboardKeyRole.SHIFT && !it.isChorded } ?: return false
         shift.isChorded = true
         target.onAction(KeyboardAction.HoldShift)
+        return true
     }
 
     private fun endChord(press: Press) {

@@ -9,7 +9,8 @@ enum class ShiftMode {
     CAPS_LOCK
 }
 
-internal fun ShiftMode.whileHeld(): ShiftMode = if (this == ShiftMode.ONE_SHOT) ShiftMode.HELD else this
+/** Touching Shift where a sentence begins turned the capitals off, but holding it asks for them. */
+internal fun ShiftMode.whileHeld(): ShiftMode = if (this == ShiftMode.CAPS_LOCK) this else ShiftMode.HELD
 
 internal fun ShiftMode.afterHold(): ShiftMode = if (this == ShiftMode.HELD) ShiftMode.LOWERCASE else this
 

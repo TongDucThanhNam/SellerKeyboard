@@ -220,6 +220,17 @@ class KeyboardInputControllerTest {
     }
 
     @Test
+    fun aHeldShift_writesCapitalsWhereASentenceBegins() {
+        val field = Field("")
+        field.start()
+        assertEquals(ShiftMode.ONE_SHOT, field.shift)
+        field.tap(KeyboardAction.Shift)
+        assertEquals(ShiftMode.LOWERCASE, field.shift)
+        field.tap(KeyboardAction.HoldShift)
+        assertEquals(ShiftMode.HELD, field.shift)
+    }
+
+    @Test
     fun aCursorDrag_knowsTheTextOnBothSides() {
         val field = Field("a👍b")
         field.start()
