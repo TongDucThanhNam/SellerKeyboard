@@ -4,12 +4,10 @@ import android.content.Context
 import android.text.InputType
 import android.view.View
 import android.view.inputmethod.EditorInfo
-import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import com.terasumi.sellerkeyboard.R
 import com.terasumi.sellerkeyboard.database.DatabaseHelper
@@ -31,7 +29,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 class SellerKeyboardServiceTest {
     @get:Rule
-    val rule = createAndroidComposeRule<ComponentActivity>()
+    val rule = imeComposeRule()
 
     @Test
     fun telex_writesVietnameseWithSentenceCase() {
@@ -230,6 +228,69 @@ class SellerKeyboardServiceTest {
         ime.tap("Done")
         ime.tap(hasText("Insert reviewed reply"))
         assertEquals("Chào bạn Dạ váy giá 200k ạ", ime.text)
+    }
+
+    @Test
+    fun tools_keepTheirPlacesBehindTheSuggestionsAndOnAPanel() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
+        fun left(description: String) =
+            ime.node(hasContentDescription(description)).fetchSemanticsNode().boundsInRoot.left
+        val expected = left("Calculator")
+        ime.type("shop ")
+        rule.waitUntil(5_000) {
+            rule.onAllNodes(hasContentDescription("Show tools")).fetchSemanticsNodes().isNotEmpty()
+        }
+        val toggle = left("Show tools")
+        ime.tap(hasContentDescription("Show tools"))
+        assertEquals(expected, left("Calculator"), 1f)
+        assertEquals(toggle, left("Show suggestions"), 9f)
+        ime.tap(hasContentDescription("Calculator"))
+        assertEquals(expected, left("Calculator"), 1f)
+    }
+
+    @Test
+    fun tools_stayOpenWhenLateSuggestionsArrive_andCloseWithTheNextLetter() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
+        ime.type("sho")
+        val toggle = hasContentDescription("Show tools")
+        rule.waitUntil(5_000) { rule.onAllNodes(toggle).fetchSemanticsNodes().isNotEmpty() }
+        // The suggestions for "p" are still being looked up when the tools open.
+        ime.clickInOneFrame(hasContentDescription("p"), toggle)
+        Thread.sleep(300)
+        rule.waitForIdle()
+        ime.node(hasContentDescription("Calculator")).assertExists()
+
+        ime.type("s")
+        rule.waitUntil(5_000) { rule.onAllNodes(toggle).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Suggestions come from another thread, so a quick tap can hit those for the letter before. */
+    @Test
+    fun aSuggestionThatIsBehind_stillReplacesTheWholeWord() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
+        ime.type("shop kho")
+        val word = hasText("không")
+        rule.waitUntil(5_000) { rule.onAllNodes(word).fetchSemanticsNodes().isNotEmpty() }
+        ime.clickInOneFrame(hasContentDescription("n"), hasContentDescription("g"), word)
+        assertEquals("shop không ", ime.text)
+    }
+
+    @Test
+    fun aShortcutThatIsBehind_isStillReplacedCompletely() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT, prepare = { context ->
+            DatabaseHelper(context).use {
+                SellerReplyTemplateDao(it).upsert(
+                    SellerReplyTemplate(id = "ship", title = "Phí ship", body = "Ship 20k ạ", shortcut = "/ship")
+                )
+            }
+        })
+        rule.runOnUiThread { ime.editor.setText("Dạ /") }
+        ime.moveCursor("Dạ /".length)
+        ime.type("sh")
+        val shortcut = hasText("Phí ship", substring = true)
+        rule.waitUntil(5_000) { rule.onAllNodes(shortcut).fetchSemanticsNodes().isNotEmpty() }
+        ime.clickInOneFrame(hasContentDescription("i"), hasContentDescription("p"), shortcut)
+        assertEquals("Dạ Ship 20k ạ", ime.text)
     }
 
     @Test

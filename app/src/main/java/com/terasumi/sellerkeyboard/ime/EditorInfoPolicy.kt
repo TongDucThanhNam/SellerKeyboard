@@ -1,10 +1,12 @@
 package com.terasumi.sellerkeyboard.ime
 
 import android.text.InputType
+import android.view.inputmethod.EditorInfo
 
 data class EditorInfoPolicy(
     val inputType: Int,
-    val privacy: EditorPrivacyPolicy
+    val privacy: EditorPrivacyPolicy,
+    val imeOptions: Int = 0
 ) {
     val inputClass: Int = inputType and InputType.TYPE_MASK_CLASS
     val variation: Int = inputType and InputType.TYPE_MASK_VARIATION
@@ -40,10 +42,15 @@ data class EditorInfoPolicy(
     val isMultiline: Boolean = isTextField &&
         inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
 
+    /** The editor takes nothing but ASCII, for example a user name or the name of a network. */
+    val isAsciiOnly: Boolean = imeOptions and EditorInfo.IME_FLAG_FORCE_ASCII != 0
+
     // Typing itself keeps working in a private profile: neither feature stores or offers anything.
     val canAutoCapitalize: Boolean = isTextField && !privacy.isSecret && !isEmailField && !isUrlField
-    val canUseTelex: Boolean = isTextField && !privacy.isSecret && !isEmailField && !isUrlField
+    val canUseTelex: Boolean =
+        isTextField && !privacy.isSecret && !isEmailField && !isUrlField && !isAsciiOnly
     val canShowClipboard: Boolean = privacy.canOfferClipboard
+    val canCaptureClipboard: Boolean = privacy.canCaptureClipboard
     val canUseVoiceTyping: Boolean = isTextField && privacy.canUseVoice
     val canUseInlineAutofill: Boolean = privacy.canUseInlineAutofill
 
@@ -52,7 +59,8 @@ data class EditorInfoPolicy(
             inputType: Int,
             isAuthenticationValue: Boolean = false,
             writingToolsEnabled: Boolean = true,
-            isPrivateProfile: Boolean = false
+            isPrivateProfile: Boolean = false,
+            imeOptions: Int = 0
         ): EditorInfoPolicy {
             val fieldKind = resolveInputFieldKind(inputType)
             val privacy = EditorPrivacyPolicy.resolve(
@@ -60,9 +68,15 @@ data class EditorInfoPolicy(
                 isAuthenticationValue = isAuthenticationValue,
                 writingToolsEnabled = writingToolsEnabled,
                 isPrivateProfile = isPrivateProfile,
-                hasEditor = inputType != 0
+                hasEditor = inputType != 0,
+                allowsLearning = imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0,
+                allowsSuggestions = !refusesSuggestions(inputType)
             )
-            return EditorInfoPolicy(inputType = inputType, privacy = privacy)
+            return EditorInfoPolicy(inputType = inputType, privacy = privacy, imeOptions = imeOptions)
         }
+
+        private fun refusesSuggestions(inputType: Int): Boolean =
+            inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
+                inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0
     }
 }

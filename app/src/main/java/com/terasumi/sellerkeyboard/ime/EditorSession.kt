@@ -72,6 +72,9 @@ data class EditorSession(
     }
 }
 
+internal fun EditorSession.policy(): EditorInfoPolicy =
+    EditorInfoPolicy(inputType = inputType, privacy = privacy, imeOptions = imeOptions)
+
 data class EditorSessionRequest(
     val id: Long,
     val inputType: Int,
@@ -97,7 +100,8 @@ object EditorSessionResolver {
             inputType = request.inputType,
             isAuthenticationValue = request.isAuthenticationValue,
             writingToolsEnabled = request.writingToolsEnabled,
-            isPrivateProfile = request.isPrivateProfile
+            isPrivateProfile = request.isPrivateProfile,
+            imeOptions = request.imeOptions
         )
         val standardAction = request.imeOptions and EditorInfo.IME_MASK_ACTION
         val resolvedAction = if (request.hasCustomActionLabel && request.actionId != 0) {

@@ -5,10 +5,15 @@ import android.annotation.SuppressLint
 import androidx.core.content.edit
 import androidx.emoji2.emojipicker.RecentEmojiProvider
 
-class LocalRecentEmojiProvider(context: Context) : RecentEmojiProvider {
+class LocalRecentEmojiProvider(
+    context: Context,
+    /** False where the app asks the keyboard not to remember what is typed. */
+    private val mayRecord: Boolean = true
+) : RecentEmojiProvider {
     private val preferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     override fun recordSelection(emoji: String) {
+        if (!mayRecord) return
         val updated = (listOf(emoji) + current()).distinct().take(MAX_RECENTS)
         preferences.edit { putString(KEY_RECENTS, updated.joinToString(SEPARATOR)) }
     }

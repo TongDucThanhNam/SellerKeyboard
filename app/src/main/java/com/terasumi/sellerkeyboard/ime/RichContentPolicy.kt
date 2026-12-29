@@ -22,3 +22,9 @@ object RichContentPolicy {
             (declaredParts[1] == "*" || declaredParts[1] == requestedParts[1])
     }
 }
+
+internal const val PICTURE_MIME_TYPE = "image/jpeg"
+
+internal fun EditorSession.acceptsPictures(): Boolean =
+    RichContentPolicy.decide(privacy, supportedMimeTypes, PICTURE_MIME_TYPE) ==
+        RichContentDecision.COMMIT_RICH_CONTENT

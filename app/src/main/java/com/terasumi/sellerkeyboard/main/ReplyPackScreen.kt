@@ -20,7 +20,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.terasumi.sellerkeyboard.R
-import com.terasumi.sellerkeyboard.database.DatabaseHelper
+import com.terasumi.sellerkeyboard.database.database
 import com.terasumi.sellerkeyboard.database.SellerReplyTemplateDao
 import com.terasumi.sellerkeyboard.seller.ReplyPack
 import com.terasumi.sellerkeyboard.seller.ReplyPackCodec
@@ -42,7 +42,7 @@ private sealed interface PackStatus {
 @Composable
 fun ReplyPackScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val dao = remember(context) { SellerReplyTemplateDao(DatabaseHelper(context)) }
+    val dao = remember(context) { SellerReplyTemplateDao(context.database) }
     val scope = rememberCoroutineScope()
     var payload by remember { mutableStateOf("") }
     var packId by remember { mutableStateOf("") }

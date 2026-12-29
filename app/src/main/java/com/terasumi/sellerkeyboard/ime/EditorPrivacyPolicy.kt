@@ -26,23 +26,30 @@ data class EditorPrivacyPolicy(
             isAuthenticationValue: Boolean = false,
             writingToolsEnabled: Boolean = true,
             isPrivateProfile: Boolean = false,
-            hasEditor: Boolean = true
+            hasEditor: Boolean = true,
+            /** False when the editor asks not to be learned from, like an incognito tab. */
+            allowsLearning: Boolean = true,
+            /** False when the editor asks for no word suggestions. */
+            allowsSuggestions: Boolean = true
         ): EditorPrivacyPolicy {
             val secret = isPassword || isAuthenticationValue
-            val sensitive = secret || !writingToolsEnabled || isPrivateProfile
+            val sensitive = secret || isPrivateProfile
+            val open = hasEditor && !sensitive
 
             return EditorPrivacyPolicy(
                 isSensitive = sensitive,
                 isSecret = secret,
-                canReadSurroundingText = hasEditor && !sensitive,
-                canOfferCandidates = hasEditor && !sensitive,
-                canLearn = hasEditor && !sensitive,
-                canCaptureClipboard = hasEditor && !sensitive,
-                canOfferClipboard = hasEditor && !sensitive,
-                canUseSellerTools = hasEditor && !sensitive,
-                canUseVoice = hasEditor && !sensitive,
-                canUseTranslation = hasEditor && !sensitive,
-                canCommitRichContent = hasEditor && !sensitive,
+                canReadSurroundingText = open,
+                canOfferCandidates = open && allowsSuggestions,
+                canLearn = open && allowsLearning,
+                canCaptureClipboard = open && allowsLearning,
+                canOfferClipboard = open,
+                canUseSellerTools = open,
+                canUseVoice = open,
+                // Android 16 turns writing tools off for every field that is not plain text, so
+                // it says nothing about secrets: only text written by a model stays out.
+                canUseTranslation = open && writingToolsEnabled,
+                canCommitRichContent = open,
                 // Android inline autofill does not reveal hidden values until
                 // the user explicitly selects a system-owned suggestion.
                 canUseInlineAutofill = hasEditor

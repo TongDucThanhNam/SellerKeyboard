@@ -20,9 +20,14 @@ sealed class KeyboardAction {
 
     /** The space-bar cursor drag ended; shift and suggestions should match the new position. */
     object FinishCursorMove : KeyboardAction()
+
+    /**
+     * Neither this nor [InsertTemplate] says how much to replace: what is on offer can be a letter
+     * behind the text, so the word is looked up when it is replaced.
+     */
     data class AcceptCandidate(
         val text: String,
-        val replaceBeforeUtf16: Int
+        val completesWord: Boolean
     ) : KeyboardAction()
     data class ApplyAutoCorrection(
         val original: String,
@@ -31,7 +36,7 @@ sealed class KeyboardAction {
     ) : KeyboardAction()
     data class InsertTemplate(
         val text: String,
-        val replaceBeforeUtf16: Int = 0
+        val replacesShortcut: Boolean = false
     ) : KeyboardAction()
     data class ReplaceSelection(val text: String) : KeyboardAction()
     data class InsertTranslation(

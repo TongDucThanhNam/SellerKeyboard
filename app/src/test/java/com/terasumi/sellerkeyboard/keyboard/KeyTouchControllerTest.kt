@@ -262,6 +262,52 @@ class KeyTouchControllerTest {
         assertNull(surface.touch.panel)
     }
 
+    @Test
+    fun aTapThatIsHandledLate_isStillATap() {
+        val surface = Surface()
+        surface.alternatives = mapOf("a" to listOf("@"))
+        val landed = surface.time
+        surface.down(1, "a")
+        // The main thread was busy: the timer runs first, although the finger left after 40 ms.
+        surface.elapse(900)
+        surface.touch.onUp(1, surface.center("a"), landed + 40)
+        assertEquals("a", surface.typed())
+        assertNull(surface.touch.panel)
+
+        surface.down(1, "a")
+        surface.elapse(900)
+        surface.up(1, "a")
+        assertEquals("a@", surface.typed())
+    }
+
+    @Test
+    fun holdingTheEmojiKey_switchesKeyboardsWhenThereAreOthers() {
+        val surface = Surface()
+        surface.offersKeyboardSwitch = true
+        surface.down(1, "emoji")
+        surface.elapse(600)
+        surface.up(1, "emoji")
+        assertEquals(1, surface.keyboardSwitches)
+        assertTrue(surface.actions.isEmpty())
+
+        surface.down(1, "emoji")
+        surface.elapse(100)
+        surface.up(1, "emoji")
+        surface.elapse(600)
+        assertEquals(listOf<KeyboardAction>(KeyboardAction.OpenEmoji), surface.actions)
+        assertEquals(1, surface.keyboardSwitches)
+    }
+
+    @Test
+    fun holdingTheEmojiKey_isAPlainPressWithoutOtherKeyboards() {
+        val surface = Surface()
+        surface.down(1, "emoji")
+        surface.elapse(600)
+        surface.up(1, "emoji")
+        assertEquals(listOf<KeyboardAction>(KeyboardAction.OpenEmoji), surface.actions)
+        assertEquals(0, surface.keyboardSwitches)
+    }
+
     private class Surface(private val cursor: Int = 0) : KeyTouchTarget {
         private val scope = TestScope()
         private val session = EditorSessionResolver.resolve(
@@ -303,6 +349,11 @@ class KeyTouchControllerTest {
         override fun onToggleLanguage() {
             languageToggles += 1
         }
+        override var offersKeyboardSwitch = false
+        var keyboardSwitches = 0
+        override fun onSwitchKeyboard() {
+            keyboardSwitches += 1
+        }
 
         fun bounds(name: String): KeyBounds = geometry.keys.first { bounds ->
             when (name) {
@@ -310,6 +361,7 @@ class KeyTouchControllerTest {
                 "shift" -> bounds.key.role == KeyboardKeyRole.SHIFT
                 "delete" -> bounds.key.role == KeyboardKeyRole.DELETE
                 "enter" -> bounds.key.role == KeyboardKeyRole.ENTER
+                "emoji" -> bounds.key.role == KeyboardKeyRole.EMOJI
                 else -> bounds.key.label.equals(name, ignoreCase = true)
             }
         }

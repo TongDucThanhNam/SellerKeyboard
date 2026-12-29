@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.TextSnippet
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Calculate
@@ -26,7 +28,6 @@ import androidx.compose.material.icons.outlined.KeyboardVoice
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.Translate
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -76,11 +78,12 @@ internal fun toolbarItemsForPrivacy(
 ): List<KeyboardPageItem> = if (privacy.isSensitive) {
     pageItems.filter { it.toolId == "keyboard" || it.toolId == "settings" }
 } else {
-    pageItems
+    pageItems.filter { it.toolId != "translate" || privacy.canUseTranslation }
 }
 
 /**
  * The first place is for the settings on the letters, and for the way back to them on a panel.
+ * Above suggestions, it is the way back to those.
  * So every other tool stays where it is when a panel opens.
  */
 internal fun toolbarItemsOn(page: KeyboardPage, items: List<KeyboardPageItem>): List<KeyboardPageItem> {
@@ -147,7 +150,9 @@ internal fun KeyboardToolbar(
     activeProfileName: String,
     onSelectPage: (KeyboardPage) -> Unit,
     onOpenSettings: () -> Unit,
-    onVoiceInput: () -> Unit
+    onVoiceInput: () -> Unit,
+    /** Set when the tools were opened on top of the suggestions. */
+    onShowSuggestions: (() -> Unit)? = null
 ) {
     val shownItems = toolbarItemsOn(currentPage, pageItems)
     val isCrowded = shownItems.size > MAX_EVEN_ITEMS && !isLandscape
@@ -159,7 +164,17 @@ internal fun KeyboardToolbar(
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        shownItems.forEach { item ->
+        val share = if (isCrowded) Modifier.widthIn(min = 48.dp) else evenShare(shownItems.size)
+        if (onShowSuggestions != null) {
+            ToolbarButton(
+                icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                description = stringResource(R.string.show_suggestions),
+                colors = myColor,
+                onClick = onShowSuggestions,
+                modifier = share
+            )
+        }
+        shownItems.drop(if (onShowSuggestions != null) 1 else 0).forEach { item ->
             val isVoice = item.toolId == "voice"
             val isActive = if (isVoice) isVoiceActive else item.page == currentPage
             ToolbarButton(
@@ -172,7 +187,7 @@ internal fun KeyboardToolbar(
                     else -> !isPasswordField || item.page == KeyboardPage.Keyboard
                 },
                 colors = myColor,
-                modifier = if (isCrowded) Modifier.widthIn(min = 48.dp) else evenShare(shownItems.size),
+                modifier = share,
                 onClick = {
                     when {
                         isVoice -> onVoiceInput()
@@ -229,11 +244,13 @@ internal fun ToolbarButton(
                 .drawBehind { drawRect(colors.keyActionBackground, alpha = selection.value) },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                painter = rememberVectorPainter(icon),
-                tint = { lerp(restTint, colors.onActionColor, selection.value) },
-                contentDescription = null,
-                modifier = Modifier.size(22.dp)
+            // The Icon of Material 3 that takes a changing tint keeps showing the icon before.
+            val painter = rememberVectorPainter(icon)
+            Spacer(
+                Modifier.size(22.dp).drawBehind {
+                    val tint = lerp(restTint, colors.onActionColor, selection.value)
+                    with(painter) { draw(size, colorFilter = ColorFilter.tint(tint)) }
+                }
             )
         }
     }

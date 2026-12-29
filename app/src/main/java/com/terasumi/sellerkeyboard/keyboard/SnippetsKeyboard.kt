@@ -7,8 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -73,7 +73,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** A reply to open at once. It replaces the shortcut that was typed for it. */
-internal data class ReplyToFill(val template: SellerReplyTemplate, val typedLength: Int)
+internal data class ReplyToFill(val template: SellerReplyTemplate, val replacesShortcut: Boolean)
 
 @Composable
 fun SnippetsKeyboard(
@@ -92,6 +92,7 @@ fun SnippetsKeyboard(
     preferredReplyPackId = preferredReplyPackId,
     customerMessage = customerMessage,
     replyToFill = null,
+    pictureTarget = PictureTarget(acceptsPictures = false, insert = { false }),
     onAddReply = {},
     onOpenTool = onOpenTool,
     onAction = onAction
@@ -106,6 +107,7 @@ internal fun SnippetsKeyboard(
     preferredReplyPackId: String?,
     customerMessage: String?,
     replyToFill: ReplyToFill?,
+    pictureTarget: PictureTarget,
     onAddReply: () -> Unit,
     onOpenTool: (String) -> Unit,
     onAction: (KeyboardAction) -> Unit
@@ -144,13 +146,16 @@ internal fun SnippetsKeyboard(
     opened?.let { reply ->
         ReplyReview(
             template = reply.template,
+            pictureTarget = pictureTarget,
             isLandscape = isLandscape,
             onBack = { opened = null },
             onInsert = { text ->
                 Trace.beginSection("SellerKeyboard.templateInsertion")
                 try {
-                    onAction(KeyboardAction.InsertTemplate(text, replaceBeforeUtf16 = reply.typedLength))
-                    opened = null
+                    onAction(KeyboardAction.InsertTemplate(text, reply.replacesShortcut))
+                    // The pictures are still to come; the typed shortcut is gone by now.
+                    val staysOpen = pictureTarget.acceptsPictures && reply.template.storedPictures().isNotEmpty()
+                    opened = if (staysOpen) reply.copy(replacesShortcut = false) else null
                     scope.launch(Dispatchers.IO) { dao.markUsed(reply.template.id) }
                 } finally {
                     Trace.endSection()
@@ -163,7 +168,7 @@ internal fun SnippetsKeyboard(
     val commands = matchingCommands(query)
     val open: (SellerReplyTemplate) -> Unit = {
         isSearching = false
-        opened = ReplyToFill(it, typedLength = 0)
+        opened = ReplyToFill(it, replacesShortcut = false)
     }
     if (isSearching) {
         Column(Modifier.fillMaxSize()) {
@@ -351,12 +356,14 @@ private fun ReplyCard(reply: SellerReplyTemplate, onOpen: () -> Unit, onToggleFa
 @Composable
 private fun ReplyReview(
     template: SellerReplyTemplate,
+    pictureTarget: PictureTarget,
     isLandscape: Boolean,
     onBack: () -> Unit,
     onInsert: (String) -> Unit
 ) {
     val colors = LocalInImeTyping.current.style.colors
     val blanks = remember(template.body) { TemplateRenderer.variables(template.body).toList() }
+    val pictures = remember(template) { template.storedPictures() }
     val values = remember(template.id) { mutableStateMapOf<String, String>() }
     var edited by remember(template.id) { mutableStateOf<String?>(null) }
     val nextBlank = blanks.firstOrNull { values[it].isNullOrBlank() }
@@ -396,7 +403,15 @@ private fun ReplyReview(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        ReplyPreview(replyText(template.body, values))
+        if (isLandscape && pictures.isNotEmpty()) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ReplyPreview(replyText(template.body, values), Modifier.weight(1f).fillMaxHeight())
+                ReplyPictures(pictures, pictureTarget, Modifier.weight(0.6f))
+            }
+        } else {
+            ReplyPreview(replyText(template.body, values), Modifier.weight(1f))
+            if (pictures.isNotEmpty()) ReplyPictures(pictures, pictureTarget)
+        }
         val fields: @Composable (Modifier) -> Unit = { modifier ->
             LazyRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(blanks) { blank ->
@@ -440,15 +455,14 @@ private fun ReplyReview(
 }
 
 @Composable
-private fun ColumnScope.ReplyPreview(text: AnnotatedString) {
+private fun ReplyPreview(text: AnnotatedString, modifier: Modifier) {
     val colors = LocalInImeTyping.current.style.colors
     Text(
         text = text,
         color = colors.iconColor,
         style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .weight(1f)
             .clip(RoundedCornerShape(10.dp))
             .background(colors.spaceBarBackground)
             .verticalScroll(rememberScrollState())

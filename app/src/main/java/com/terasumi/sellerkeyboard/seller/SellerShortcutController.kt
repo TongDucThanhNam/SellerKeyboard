@@ -1,12 +1,14 @@
 package com.terasumi.sellerkeyboard.seller
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class SellerShortcutState(
     val sessionId: Long = 0,
@@ -37,10 +39,13 @@ class SellerShortcutController(
         generation += 1
         val currentGeneration = generation
         job?.cancel()
-        job = scope.launch(Dispatchers.IO) {
-            val matches = queryTemplates(token).filter { template ->
-                template.shortcut?.startsWith(token, ignoreCase = true) == true
-            }.take(3)
+        // As in CandidateController, the answer comes back to the thread of the requests.
+        job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val matches = withContext(Dispatchers.IO) {
+                queryTemplates(token).filter { template ->
+                    template.shortcut?.startsWith(token, ignoreCase = true) == true
+                }.take(3)
+            }
             if (generation == currentGeneration) {
                 _state.value = SellerShortcutState(sessionId, token, matches)
             }

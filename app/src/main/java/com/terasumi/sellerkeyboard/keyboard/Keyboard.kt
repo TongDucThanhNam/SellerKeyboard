@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -150,6 +151,8 @@ internal data class KeyboardKeyStyle(
     val showSymbolHints: Boolean = false,
     val heightPreset: KeyboardHeightPreset = KeyboardHeightPreset.STANDARD,
     val oneHandedSide: OneHandedSide = OneHandedSide.OFF,
+    /** Holding the emoji key opens the list of keyboards. */
+    val offersKeyboardSwitch: Boolean = false,
     /** Replaces the height that [heightPreset] gives. */
     val rowPitch: Dp? = null
 )
@@ -167,6 +170,7 @@ internal interface KeyboardKeyInput {
     fun onKeyDown()
     fun onAction(action: KeyboardAction)
     fun onToggleLanguage()
+    fun onSwitchKeyboard() = Unit
 }
 
 /**
@@ -271,6 +275,8 @@ private fun rememberTouchController(
                 override fun onKeyDown() = currentInput.onKeyDown()
                 override fun onAction(action: KeyboardAction) = currentInput.onAction(action)
                 override fun onToggleLanguage() = currentInput.onToggleLanguage()
+                override val offersKeyboardSwitch: Boolean get() = currentStyle.offersKeyboardSwitch
+                override fun onSwitchKeyboard() = currentInput.onSwitchKeyboard()
             }
         )
     }
@@ -380,6 +386,9 @@ private fun Key(
     val key = bounds.key
     val colors = style.colors
     val icon = keyIcon(key)?.let { rememberVectorPainter(it) }
+    val offersSwitch = key.role == KeyboardKeyRole.EMOJI && style.offersKeyboardSwitch
+    val switchIcon = if (offersSwitch) rememberVectorPainter(Icons.Outlined.Language) else null
+    val switchLabel = if (offersSwitch) stringResource(R.string.key_switch_keyboard) else null
     val text = if (icon != null) "" else keyText(key, spaceBar)
     val fontSize = keyFontSize(key, text, isPad, style.isLandscape)
     val contentColor = when (key.role) {
@@ -410,6 +419,11 @@ private fun Key(
                 } else if (key.role == KeyboardKeyRole.SPACE && spaceBar.toggleDescription != null) {
                     onLongClick {
                         input.onToggleLanguage()
+                        true
+                    }
+                } else if (switchLabel != null) {
+                    onLongClick(switchLabel) {
+                        input.onSwitchKeyboard()
                         true
                     }
                 }
@@ -456,7 +470,12 @@ private fun Key(
                             topLeft = Offset(face.right - it.size.width - 4.dp.toPx(), face.top + 1.dp.toPx())
                         )
                     }
-                    icon?.let { drawIcon(it, face, iconSize, contentColor) }
+                    icon?.let { drawIcon(it, face.center, iconSize, contentColor) }
+                    switchIcon?.let {
+                        val size = 10.dp.toPx()
+                        val inset = 3.dp.toPx() + size / 2f
+                        drawIcon(it, Offset(face.right - inset, face.top + inset), size, colors.hintColor)
+                    }
                     if (isCapsLockOn) {
                         drawRoundRect(
                             color = contentColor,
@@ -607,8 +626,8 @@ private fun DrawScope.drawKeyFace(face: Rect, color: Color, style: KeyboardKeySt
     }
 }
 
-private fun DrawScope.drawIcon(icon: Painter, face: Rect, iconSize: Float, color: Color) {
-    translate(face.center.x - iconSize / 2f, face.center.y - iconSize / 2f) {
+private fun DrawScope.drawIcon(icon: Painter, center: Offset, iconSize: Float, color: Color) {
+    translate(center.x - iconSize / 2f, center.y - iconSize / 2f) {
         with(icon) { draw(Size(iconSize, iconSize), colorFilter = ColorFilter.tint(color)) }
     }
 }

@@ -171,7 +171,7 @@ class KeyboardInputControllerTest {
         field.start()
         field.type("cam")
 
-        field.tap(KeyboardAction.AcceptCandidate("cảm", replaceBeforeUtf16 = 3))
+        field.tap(KeyboardAction.AcceptCandidate("cảm", completesWord = true))
         assertEquals("cảm ", field.text)
         field.type(",")
 
@@ -179,11 +179,43 @@ class KeyboardInputControllerTest {
     }
 
     @Test
+    fun aCandidateThatIsBehind_replacesTheWordAsItIsNow() {
+        val field = Field()
+        field.start()
+        field.type("shop khon")
+        field.tap(KeyboardAction.AcceptCandidate("không", completesWord = true))
+        assertEquals("shop không ", field.text)
+
+        // Offered as the next word, before "b" was typed.
+        field.type("b")
+        field.tap(KeyboardAction.AcceptCandidate("bạn", completesWord = false))
+        assertEquals("shop không bạn ", field.text)
+
+        // Its word is finished already.
+        field.tap(KeyboardAction.AcceptCandidate("bán", completesWord = true))
+        assertEquals("shop không bạn ", field.text)
+    }
+
+    @Test
+    fun aReplyReplacesTheShortcutAtTheCursor_andNothingElse() {
+        val field = Field()
+        field.start()
+        field.type("ok /ship")
+        field.tap(KeyboardAction.InsertTemplate("Ship 20k", replacesShortcut = true))
+        assertEquals("ok Ship 20k", field.text)
+
+        // The shortcut is gone; whatever stands there now was not typed for the reply.
+        field.type(" a")
+        field.tap(KeyboardAction.InsertTemplate("Ship 20k", replacesShortcut = true))
+        assertEquals("ok Ship 20k aShip 20k", field.text)
+    }
+
+    @Test
     fun acceptedCandidate_followedBySpaceKey_keepsOneSpace() {
         val field = Field()
         field.start()
         field.type("cam")
-        field.tap(KeyboardAction.AcceptCandidate("cảm", replaceBeforeUtf16 = 3))
+        field.tap(KeyboardAction.AcceptCandidate("cảm", completesWord = true))
         field.type(" own")
 
         assertEquals("cảm ơn", field.text)

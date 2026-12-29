@@ -26,7 +26,6 @@ class EditorPrivacyPolicyTest {
         val policies = listOf(
             EditorPrivacyPolicy.resolve(isPassword = true),
             EditorPrivacyPolicy.resolve(isPassword = false, isAuthenticationValue = true),
-            EditorPrivacyPolicy.resolve(isPassword = false, writingToolsEnabled = false),
             EditorPrivacyPolicy.resolve(isPassword = false, isPrivateProfile = true)
         )
 
@@ -43,6 +42,27 @@ class EditorPrivacyPolicyTest {
             assertFalse(policy.canCommitRichContent)
             assertTrue(policy.canUseInlineAutofill)
         }
+    }
+
+    @Test
+    fun writingToolsOptOut_onlyTurnsOffTranslation() {
+        val policy = EditorPrivacyPolicy.resolve(isPassword = false, writingToolsEnabled = false)
+
+        assertFalse(policy.isSensitive)
+        assertFalse(policy.canUseTranslation)
+        assertTrue(policy.canUseSellerTools)
+        assertTrue(policy.canOfferClipboard)
+    }
+
+    @Test
+    fun incognito_offersEverythingButRemembersNothing() {
+        val policy = EditorPrivacyPolicy.resolve(isPassword = false, allowsLearning = false)
+
+        assertFalse(policy.canLearn)
+        assertFalse(policy.canCaptureClipboard)
+        assertTrue(policy.canOfferCandidates)
+        assertTrue(policy.canOfferClipboard)
+        assertTrue(policy.canUseSellerTools)
     }
 
     @Test

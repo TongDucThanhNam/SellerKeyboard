@@ -1,13 +1,16 @@
 package com.terasumi.sellerkeyboard.keyboard
 
 import android.text.TextUtils
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import com.terasumi.sellerkeyboard.ime.AutoCapitalization
 import com.terasumi.sellerkeyboard.ime.EditorCapsModeRequest
-import com.terasumi.sellerkeyboard.ime.EditorInfoPolicy
 import com.terasumi.sellerkeyboard.ime.EditorSession
 import com.terasumi.sellerkeyboard.ime.EditorTextTracker
 import com.terasumi.sellerkeyboard.ime.InputConnectionOps
 import com.terasumi.sellerkeyboard.ime.SelectionChange
+import com.terasumi.sellerkeyboard.ime.policy
 import com.terasumi.sellerkeyboard.settings.KeyboardLanguageMode
 import com.terasumi.sellerkeyboard.suggestion.AutoCorrectionDecision
 import com.terasumi.sellerkeyboard.suggestion.CandidateQuery
@@ -54,7 +57,7 @@ internal class KeyboardInputController(
         // Feedback is given on touch-down by the key surface, not after the edit.
         performHaptic = {},
         telexProcessor = telex,
-        isTelexEnabled = ::isTelexActive,
+        isTelexEnabled = { isTelexActive },
         nowMillis = nowMillis,
         editorSessionProvider = sessionProvider,
         doubleTapTimeoutMillis = doubleTapTimeoutMillis,
@@ -73,6 +76,22 @@ internal class KeyboardInputController(
 
     val cursorPosition: Int
         get() = if (textTracker.isSelectionKnown) textTracker.selectionEnd else -1
+
+    /** Counts what the user typed, for what should only last until then. */
+    var editCount by mutableIntStateOf(0)
+        private set
+
+    /** Whether letters are turned into Vietnamese in this field. */
+    val isTelexActive: Boolean
+        get() {
+            val session = sessionProvider()
+            if (!session.policy().canUseTelex) return false
+            return when (session.languageMode) {
+                KeyboardLanguageMode.VIETNAMESE -> true
+                KeyboardLanguageMode.ENGLISH -> false
+                KeyboardLanguageMode.VIETNAMESE_ENGLISH -> options.isVietnameseOn
+            }
+        }
 
     /** Ends the word being typed and returns where a cursor drag starts, or -1 when unknown. */
     fun beginCursorGesture(): Int {
@@ -125,6 +144,7 @@ internal class KeyboardInputController(
             runtime.update(result.state)
             return
         }
+        editCount += 1
         runtime.update(result.state.withAutomaticShift(session))
         requestSuggestions(session)
     }
@@ -154,16 +174,6 @@ internal class KeyboardInputController(
         if (isKeyboardVisible()) refresh()
     }
 
-    private fun isTelexActive(): Boolean {
-        val session = sessionProvider()
-        if (!session.policy().canUseTelex) return false
-        return when (session.languageMode) {
-            KeyboardLanguageMode.VIETNAMESE -> true
-            KeyboardLanguageMode.ENGLISH -> false
-            KeyboardLanguageMode.VIETNAMESE_ENGLISH -> options.isVietnameseOn
-        }
-    }
-
     private fun spaceOrCorrection(session: EditorSession): KeyboardAction {
         val correction = observer.pendingAutoCorrection(session) ?: return KeyboardAction.Space
         if (correction.original == rejectedCorrection) return KeyboardAction.Space
@@ -188,7 +198,8 @@ internal class KeyboardInputController(
     }
 
     private fun requestSuggestions(session: EditorSession) {
-        if (session.privacy.isSensitive) return
+        // With a connected keyboard there is no strip to show them in.
+        if (session.privacy.isSensitive || !isKeyboardVisible()) return
         val context = TokenContextParser.parse(inputConnectionOps.getTextBeforeCursor())
         observer.onTextChanged(
             session,
@@ -209,6 +220,4 @@ internal class KeyboardInputController(
         is KeyboardAction.RestoreCursor -> false
         else -> true
     }
-
-    private fun EditorSession.policy() = EditorInfoPolicy(inputType = inputType, privacy = privacy)
 }

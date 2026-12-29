@@ -40,13 +40,16 @@ import com.terasumi.sellerkeyboard.emoji.LocalRecentEmojiProvider
 fun EmojiKeyboard(
     isLandscape: Boolean,
     onEmoji: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    remembersRecents: Boolean = true
 ) {
     var query by remember { mutableStateOf("") }
     var queryEditing by remember { mutableStateOf(false) }
     var pickerGeneration by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
-    val recentProvider = remember(context) { LocalRecentEmojiProvider(context) }
+    val recentProvider = remember(context, remembersRecents) {
+        LocalRecentEmojiProvider(context, mayRecord = remembersRecents)
+    }
     val searchResults = remember(query) { EmojiSearchIndex.search(query) }
 
     fun pick(emoji: String) {

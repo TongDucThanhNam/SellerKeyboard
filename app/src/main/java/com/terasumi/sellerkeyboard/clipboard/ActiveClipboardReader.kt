@@ -46,7 +46,7 @@ class ActiveClipboardReader(
     }
 
     fun readCurrentPrimaryClipIfAllowed() {
-        if (!active || !policyProvider().canShowClipboard) {
+        if (!active || !policyProvider().canCaptureClipboard) {
             return
         }
 

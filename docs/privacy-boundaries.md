@@ -20,9 +20,17 @@ SellerKeyboard is a privileged input method. Ordinary typing must remain local, 
 
 ## Sensitive mode
 
-Sensitive mode is entered for password and visible-password variations, numeric password, detectable OTP/auth fields, editors opting out of writing tools on supported Android versions, or a user-marked private app/profile.
+Sensitive mode is entered for password and visible-password variations, numeric password, detectable OTP/auth fields, or a user-marked private app/profile.
 
 Sensitive mode disables candidates, correction, learning, surrounding-text retention, clipboard suggestions/history capture, seller tools, translation, voice, rich content, passive topic suggestions, and text-bearing analytics. It retains only a conservative field layout and the declared editor action. Inline autofill may preserve the Android system security boundary only if hidden values remain unavailable to the IME until the user selects them; otherwise it is suppressed.
+
+An editor can also ask for less without being secret:
+
+| What the editor sets | What the keyboard leaves out |
+|---|---|
+| `setWritingToolsEnabled(false)` | Translation, the only feature that writes text with a model. Android 16 sets this by itself for every number, email, URI, name and address field, so it cannot mean that the field is secret. |
+| `IME_FLAG_NO_PERSONALIZED_LEARNING` (incognito) | Clipboard capture, recent emoji and anything else that would be remembered. Saved clips and replies stay available. |
+| `TYPE_TEXT_FLAG_NO_SUGGESTIONS` | Word suggestions and corrections |
 
 ## Provider contract
 

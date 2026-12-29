@@ -24,6 +24,7 @@ import com.terasumi.sellerkeyboard.suggestion.CandidateQuery
 import com.terasumi.sellerkeyboard.translation.MlKitTranslationController
 import com.terasumi.sellerkeyboard.vietnamese.TonePlacement
 import com.terasumi.sellerkeyboard.voice.VoiceTypingController
+import java.io.File
 
 /**
  * What the keyboard UI needs from the service that shows it.
@@ -51,12 +52,21 @@ internal interface KeyboardHost {
     val isVoiceTypingOn: Boolean
     val isAutofillOn: Boolean
 
+    /** True when the user has other keyboards or languages to switch to. */
+    val offersKeyboardSwitch: Boolean
+
     fun toggleVietnamese()
+
+    /** Opens Android's list of keyboards. */
+    fun switchKeyboard()
     fun playKeyFeedback()
     fun showSurface(surface: ActiveImeSurface)
     fun reportStripSource(source: ContextStripSource)
     fun commitCompletion(item: EditorCompletionItem)
     fun commitProductImage(imageUrl: String, fallbackText: String)
+
+    /** Inserts a picture that belongs to a saved reply, and returns whether the app took it. */
+    fun commitStoredPicture(picture: File): Boolean
     fun openSettings()
 
     /** Opens the app where replies and products are written. */
@@ -96,8 +106,10 @@ internal class PreviewKeyboardHost(private val context: Context) : KeyboardHost 
     override val isClipboardHistoryOn = true
     override val isVoiceTypingOn = false
     override val isAutofillOn = false
+    override val offersKeyboardSwitch = false
 
     override fun toggleVietnamese() = Unit
+    override fun switchKeyboard() = Unit
     override fun playKeyFeedback() = Unit
     override fun showSurface(surface: ActiveImeSurface) {
         session = session.copy(activeSurface = surface)
@@ -105,6 +117,7 @@ internal class PreviewKeyboardHost(private val context: Context) : KeyboardHost 
     override fun reportStripSource(source: ContextStripSource) = Unit
     override fun commitCompletion(item: EditorCompletionItem) = Unit
     override fun commitProductImage(imageUrl: String, fallbackText: String) = Unit
+    override fun commitStoredPicture(picture: File) = false
     override fun openSettings() = context.openKeyboardSettings()
     override fun openApp() = context.openHome()
 }

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,7 +52,7 @@ internal fun KeyboardStrip(
     colors: KeyboardColors,
     isLandscape: Boolean,
     page: KeyboardPage,
-    toolbar: @Composable () -> Unit,
+    toolbar: @Composable (onShowSuggestions: (() -> Unit)?) -> Unit,
     voiceActions: VoiceActions
 ) {
     val session = host.session
@@ -87,27 +86,29 @@ internal fun KeyboardStrip(
     }
     LaunchedEffect(session.id, source) { host.reportStripSource(source) }
 
-    var showsTools by remember(session.id) { mutableStateOf(false) }
-    LaunchedEffect(candidates, source) { showsTools = false }
+    // Typing closes the tools. Suggestions that arrive late, for what was typed before, do not.
+    var toolsOpenedAt by remember(session.id) { mutableStateOf<Int?>(null) }
+    val showsTools = toolsOpenedAt?.let { it == host.input.editCount } == true
+    LaunchedEffect(source, showsTools) {
+        val canWait = source == ContextStripSource.TEXT_CANDIDATE || source == ContextStripSource.CLIPBOARD
+        if (!canWait || !showsTools) toolsOpenedAt = null
+    }
 
     Box(modifier = Modifier.fillMaxWidth().height(KEYBOARD_STRIP_HEIGHT)) {
-        if (source == ContextStripSource.NONE) {
-            toolbar()
+        if (source == ContextStripSource.NONE || showsTools) {
+            val showSuggestions = { toolsOpenedAt = null }
+            toolbar(showSuggestions.takeIf { source != ContextStripSource.NONE })
             return@Box
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             ToolbarButton(
-                icon = if (showsTools) Icons.AutoMirrored.Filled.KeyboardArrowLeft else Icons.Outlined.GridView,
-                description = stringResource(if (showsTools) R.string.show_suggestions else R.string.show_tools),
+                icon = Icons.Outlined.GridView,
+                description = stringResource(R.string.show_tools),
                 colors = colors,
                 modifier = Modifier.width(44.dp),
-                onClick = { showsTools = !showsTools }
+                onClick = { toolsOpenedAt = host.input.editCount }
             )
             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                if (showsTools) {
-                    toolbar()
-                    return@Box
-                }
                 when (source) {
                     ContextStripSource.INLINE_AUTOFILL -> InlineAutofillBar(
                         suggestions = autofill.suggestions,
@@ -141,11 +142,11 @@ internal fun KeyboardStrip(
                                 host.input.perform(
                                     KeyboardAction.InsertTemplate(
                                         text = template.body,
-                                        replaceBeforeUtf16 = shortcuts.typedShortcut.length
+                                        replacesShortcut = true
                                     )
                                 )
                             } else {
-                                onFillReply(ReplyToFill(template, shortcuts.typedShortcut.length))
+                                onFillReply(ReplyToFill(template, replacesShortcut = true))
                             }
                         }
                     )
@@ -161,7 +162,7 @@ internal fun KeyboardStrip(
                             host.input.perform(
                                 KeyboardAction.AcceptCandidate(
                                     text = candidate.text,
-                                    replaceBeforeUtf16 = candidate.replaceBeforeUtf16
+                                    completesWord = candidate.replaceBeforeUtf16 > 0
                                 )
                             )
                         }

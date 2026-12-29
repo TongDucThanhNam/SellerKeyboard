@@ -4,8 +4,12 @@ import android.app.Application
 import com.terasumi.sellerkeyboard.backend.ConvexAuthRepository
 import com.terasumi.sellerkeyboard.backend.SnippetBackupRepository
 import dev.convex.android.ConvexClient
+import com.terasumi.sellerkeyboard.database.DatabaseHelper
 
 class MyApplication : Application() {
+    /** Shared by the app and the keyboard, so that neither waits for the other's lock. */
+    internal val database by lazy { DatabaseHelper(this) }
+
     private val convexClientDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         ConvexClient(getString(R.string.convex_url))
     }

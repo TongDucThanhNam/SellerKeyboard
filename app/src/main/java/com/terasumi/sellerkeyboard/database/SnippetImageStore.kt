@@ -3,6 +3,7 @@ package com.terasumi.sellerkeyboard.database
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import java.io.File
 import java.io.IOException
@@ -96,3 +97,13 @@ class SnippetImageStore(context: Context) {
         )
     }
 }
+
+/** Decodes about as many pixels as are shown, instead of the whole photo. */
+internal fun decodeThumbnail(path: String, sizePx: Int): Bitmap? = runCatching {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = Integer.highestOneBit((minOf(bounds.outWidth, bounds.outHeight) / sizePx).coerceAtLeast(1))
+    }
+    BitmapFactory.decodeFile(path, options)
+}.getOrNull()

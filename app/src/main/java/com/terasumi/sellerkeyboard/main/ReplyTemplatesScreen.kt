@@ -38,7 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.terasumi.sellerkeyboard.R
-import com.terasumi.sellerkeyboard.database.DatabaseHelper
+import com.terasumi.sellerkeyboard.database.database
 import com.terasumi.sellerkeyboard.database.SellerReplyTemplateDao
 import com.terasumi.sellerkeyboard.seller.SellerReplyTemplate
 import kotlinx.coroutines.Dispatchers
@@ -89,7 +89,7 @@ private enum class Removal { ARCHIVE, DELETE }
 @Composable
 fun ReplyTemplatesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val dao = remember(context) { SellerReplyTemplateDao(DatabaseHelper(context)) }
+    val dao = remember(context) { SellerReplyTemplateDao(context.database) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var templates by remember { mutableStateOf<List<SellerReplyTemplate>?>(null) }

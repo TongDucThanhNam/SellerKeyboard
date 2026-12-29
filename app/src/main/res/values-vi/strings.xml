@@ -123,6 +123,7 @@
     <string name="key_shift_on">Chữ hoa: bật</string>
     <string name="key_caps_lock">Đang khoá chữ hoa</string>
     <string name="key_emoji">Bàn phím biểu tượng cảm xúc</string>
+    <string name="key_switch_keyboard">Đổi bàn phím</string>
     <string name="key_letters">Chữ cái</string>
     <string name="key_numbers">Số và ký hiệu</string>
     <string name="key_symbols">Ký hiệu khác</string>
@@ -155,6 +156,10 @@
     <string name="replies_add_favorite">Đánh dấu yêu thích %1$s</string>
     <string name="replies_remove_favorite">Bỏ yêu thích %1$s</string>
     <string name="replies_use_value">Dùng %1$s</string>
+    <string name="replies_insert_picture">Chèn ảnh %1$d</string>
+    <plurals name="replies_pictures_refused">
+        <item quantity="other">Câu này có %1$d ảnh, nhưng ứng dụng đang chat không nhận ảnh từ bàn phím.</item>
+    </plurals>
     <string name="replies_insert">Chèn câu trả lời</string>
     <string name="tool_products">Sản phẩm và khuyến mãi</string>
     <string name="tool_clipboard">Bộ nhớ tạm và thông tin đã sao chép</string>

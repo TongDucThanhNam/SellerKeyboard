@@ -1,6 +1,6 @@
 # Keyboard Behavior Specification
 
-Status: foundation specification, 2026-07-11; updated for the rewritten typing core and key surface, 2026-12-28
+Status: foundation specification, 2026-07-11; updated for the rewritten typing core and key surface, 2026-12-28, and for the editor contract, 2026-12-29
 
 This document defines semantic behavior independently from labels and composable layout. Numeric gesture values remain product estimates until measured on the reference device.
 
@@ -21,7 +21,9 @@ Telex works on the whole word before the cursor, not on the last key only:
 - A word that cannot be Vietnamese is left as typed. A known loanword that Telex turned into something that is not a Vietnamese word is restored when the word ends (`data`); if the Vietnamese spelling is a word, it stays.
 - Tone placement follows the setting: `hòa`, `khỏe`, `thúy` by default, `hoà`, `khoẻ`, `thuý` when modern placement is on.
 
-Telex and automatic capitals stay on in private profiles and in editors that disable writing tools, because neither stores nor offers anything. Password and one-time-code fields turn both off.
+Telex and automatic capitals stay on in private profiles and in editors that disable writing tools, because neither stores nor offers anything. Password and one-time-code fields turn both off. A field that takes only ASCII (`IME_FLAG_FORCE_ASCII`) turns Telex off.
+
+A connected keyboard types Telex as well. Only letters pass through the keyboard, and Backspace while a word is being composed. Every other key ends the word and reaches the app unchanged, so shortcuts, arrows and Enter keep their meaning.
 
 ## Shift state machine
 
@@ -70,7 +72,7 @@ Backspace repeat starts after 400 ms and deletes a character every 50 ms; after 
 
 Backspace swipe-left previews a progressively larger selection and commits only on release. Space drag moves the cursor without inserting a space after touch slop is crossed. Velocity never bypasses the distance threshold. Pointer exit or multi-pointer input cancels the gesture; if cursor preview already moved, cancellation restores the original cursor before ending. Thresholds must be density-aware and covered by deterministic gesture tests before device tuning.
 
-Typing keys accept overlapping fingers: when a second finger goes down before the first is up, the first key is committed at once, so letters keep the order in which they were touched. Holding a letter for 280 ms opens its alternatives; sliding selects one and lifting inserts it. Holding Space for the platform long-press timeout switches the language when the finger lifts. Shift acts as soon as it is touched, so it applies to the very next key.
+Typing keys accept overlapping fingers: when a second finger goes down before the first is up, the first key is committed at once, so letters keep the order in which they were touched. Holding a letter for 280 ms opens its alternatives; sliding selects one and lifting inserts it. Holding Space for the platform long-press timeout switches the language when the finger lifts. Holding the emoji key does the same with the list of keyboards, where the device has others; a small globe on the key says so. Whether a touch was a tap or a hold follows from the times of the touch itself: a phone that stalls while a finger lifts must not turn a letter into its symbol. Shift acts as soon as it is touched, so it applies to the very next key.
 
 When the setting is on, a second Space after a word turns the first into a full stop, and an immediate Backspace takes that back.
 
@@ -78,7 +80,7 @@ When the setting is on, a second Space after a word turns the first into a full 
 
 Context-strip priority is sensitive suppression, inline autofill, editor completion, explicit seller workflow, text candidates, clipboard suggestion, then explicit-source seller-topic suggestion. Provider changes never alter keyboard height.
 
-Suggestions match by letters first and by marks second: `k` can offer `không`, and a word typed with a mark is never answered with a word that contradicts it. Missing letters lower the score. A suggestion replaces typed text only when the user taps it.
+Suggestions match by letters first and by marks second: `k` can offer `không`, and a word typed with a mark is never answered with a word that contradicts it. Missing letters lower the score. A suggestion replaces typed text only when the user taps it. What it replaces is the word at the cursor at that moment, not the one it was computed for: the strip can be a letter behind fast typing. The same holds for a reply offered for a typed `/shortcut`.
 
 Text that was just copied is offered as a chip. In a chat, opening replies from that chip ranks them by the topic of the copied customer message, not by what the seller is typing.
 
@@ -88,7 +90,7 @@ Protected tokens (email, URL, phone, money, SKU, order/tracking/discount IDs, pr
 
 A template can have blanks with any name, written as `{{tên khách}}`. The app inserts the usual ones from a row of chips. A blank is matched with copied text by what it means, so `{{giá}}`, `{{gia}}` and `{{price}}` are the same. The review surface shows the text with its open blanks highlighted, and its one button leads from blank to blank and then inserts. A tapped shortcut such as `/gia` goes straight to that surface, and the reply replaces the shortcut.
 
-A parameterized template is committed only after every required variable is resolved and the user confirms the review surface. The insert is atomic and opens an exact-suffix, session-scoped immediate-Backspace undo window; a changed suffix, cursor move, unrelated action, or session change closes it. Rich content is offered only when MIME negotiation succeeds; rejection or unsupported MIME falls back to reviewed product text and URL without losing data.
+A parameterized template is committed only after every required variable is resolved and the user confirms the review surface. The insert is atomic and opens an exact-suffix, session-scoped immediate-Backspace undo window; a changed suffix, cursor move, unrelated action, or session change closes it. The pictures of a reply are shown below its text and inserted one tap at a time, after the text: many chat apps send a picture as soon as they get it. A picture that loads late is dropped, with its replacement text, if another field has been opened meanwhile. Rich content is offered only when MIME negotiation succeeds; rejection or unsupported MIME falls back to reviewed product text and URL without losing data.
 
 ## Moving between the letters and the panels
 
@@ -96,7 +98,9 @@ A panel fades in over 130 ms while it rises by a fourteenth of its height, after
 
 The letters stay composed underneath a panel. Going back to them takes keys from the first frame on, also while they still fade in. A key that is held when a panel covers it is let go. A page that fades out takes no touches.
 
-The first place of the toolbar holds the settings on the letters, and the way back to them on a panel. Every other tool keeps its place.
+The first place of the toolbar holds the settings on the letters, the way back to them on a panel, and the way back to the suggestions when the tools were opened on top of those. Every other tool keeps its place.
+
+Rotating the phone, attaching a keyboard or changing the theme lays the keyboard out again without starting it anew (Android 12 and later), so a panel stays open while the text field stays the same.
 
 The replies panel opens with the list it showed last, and reads it again in the background.
 
@@ -135,7 +139,7 @@ changes clear stale previews, and no translation action invokes the target app's
 
 ## Stable surfaces
 
-The strip above the keys is always 48 dp tall. It shows one source at a time, and a button at its start opens the tools. The key field switches among alphabet, symbols, numeric, phone, emoji, clipboard, and seller layouts within the configured IME height. Utility/one-handed affordances may narrow the field only while primary targets remain at least 48 dp where available. Compact exceptions require measured device evidence and product approval.
+The strip above the keys is always 48 dp tall. It shows one source at a time, and a button at its start opens the tools. They stay open until the next letter is typed; suggestions that arrive late do not close them. The key field switches among alphabet, symbols, numeric, phone, emoji, clipboard, and seller layouts within the configured IME height. Utility/one-handed affordances may narrow the field only while primary targets remain at least 48 dp where available. Compact exceptions require measured device evidence and product approval.
 
 Row heights include the gap below the keys, which also accepts touches:
 

@@ -3,7 +3,6 @@ package com.terasumi.sellerkeyboard.main
 import SnippetsDao
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.Image
@@ -69,7 +68,8 @@ import com.terasumi.sellerkeyboard.backend.ConvexAuthRepository
 import com.terasumi.sellerkeyboard.backend.RestorePlan
 import com.terasumi.sellerkeyboard.backend.SnippetBackupRepository
 import com.terasumi.sellerkeyboard.backend.planSnippetRestore
-import com.terasumi.sellerkeyboard.database.DatabaseHelper
+import com.terasumi.sellerkeyboard.database.database
+import com.terasumi.sellerkeyboard.database.decodeThumbnail
 import com.terasumi.sellerkeyboard.database.SnippetImageStore
 import com.terasumi.sellerkeyboard.database.Snippets
 import com.terasumi.sellerkeyboard.ui.theme.SellerKeyboardTheme
@@ -178,7 +178,7 @@ fun HomeScreen(
 
     LaunchedEffect(context) {
         withContext(Dispatchers.IO) {
-            runCatching { DatabaseHelper(context).use(SnippetImageStore(context)::tidy) }
+            runCatching { SnippetImageStore(context).tidy(context.database) }
         }
         refreshSnippets()
     }
@@ -474,32 +474,20 @@ private fun Thumbnail(path: String) {
     }
 }
 
-/** Decodes about as many pixels as are shown, instead of the whole photo. */
-internal fun decodeThumbnail(path: String, sizePx: Int): Bitmap? = runCatching {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(path, bounds)
-    val options = BitmapFactory.Options().apply {
-        inSampleSize = Integer.highestOneBit((minOf(bounds.outWidth, bounds.outHeight) / sizePx).coerceAtLeast(1))
-    }
-    BitmapFactory.decodeFile(path, options)
-}.getOrNull()
-
 private val THUMBNAIL_SIZE = 64.dp
 
 private fun deleteDataFromSQLite(context: Context, snippetId: Int) {
-    DatabaseHelper(context).use { SnippetsDao(it).deleteSnippetById(snippetId) }
+    SnippetsDao(context.database).deleteSnippetById(snippetId)
 }
 
 private fun insertSnippetsIntoSQLite(context: Context, snippets: List<Snippets>): Int {
-    DatabaseHelper(context).use { helper ->
-        val dao = SnippetsDao(helper)
-        snippets.forEach(dao::insertSnippet)
-    }
+    val dao = SnippetsDao(context.database)
+    snippets.forEach(dao::insertSnippet)
     return snippets.size
 }
 
 fun fetchDataFromSQLite(context: Context): List<Snippets> =
-    DatabaseHelper(context).use { SnippetsDao(it).fetchSnippets() }
+    SnippetsDao(context.database).fetchSnippets()
 
 @Preview(showBackground = true)
 @Composable

@@ -129,6 +129,7 @@
     <string name="key_shift_on">Shift on</string>
     <string name="key_caps_lock">Caps Lock on</string>
     <string name="key_emoji">Emoji keyboard</string>
+    <string name="key_switch_keyboard">Switch keyboard</string>
     <string name="key_letters">Letters</string>
     <string name="key_numbers">Numbers and symbols</string>
     <string name="key_symbols">More symbols</string>
@@ -161,6 +162,11 @@
     <string name="replies_add_favorite">Add favorite for %1$s</string>
     <string name="replies_remove_favorite">Remove favorite for %1$s</string>
     <string name="replies_use_value">Use %1$s</string>
+    <string name="replies_insert_picture">Insert picture %1$d</string>
+    <plurals name="replies_pictures_refused">
+        <item quantity="one">This reply has a picture, but this app takes none from a keyboard.</item>
+        <item quantity="other">This reply has %1$d pictures, but this app takes none from a keyboard.</item>
+    </plurals>
     <string name="replies_insert">Insert reviewed reply</string>
     <string name="tool_products">Products and promotions</string>
     <string name="tool_clipboard">Clipboard and copied details</string>

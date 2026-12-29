@@ -1,5 +1,7 @@
 package com.terasumi.sellerkeyboard.ime
 
+import android.os.SystemClock
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.CorrectionInfo
@@ -30,6 +32,8 @@ interface ImeConnection {
 internal class AndroidImeConnection(
     private val inputConnection: InputConnection
 ) : ImeConnection {
+    private var keyDownTime = 0L
+
     override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
         return inputConnection.commitText(text, newCursorPosition)
     }
@@ -85,7 +89,23 @@ internal class AndroidImeConnection(
     }
 
     override fun sendKeyEvent(action: Int, keyCode: Int): Boolean {
-        return inputConnection.sendKeyEvent(KeyEvent(action, keyCode))
+        val now = SystemClock.uptimeMillis()
+        if (action == KeyEvent.ACTION_DOWN) keyDownTime = now
+        return inputConnection.sendKeyEvent(
+            KeyEvent(
+                keyDownTime,
+                now,
+                action,
+                keyCode,
+                0,
+                0,
+                KeyCharacterMap.VIRTUAL_KEYBOARD,
+                0,
+                // Without these the app takes it for a real keyboard and leaves touch mode, which
+                // can move the focus away from the text field.
+                KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
+            )
+        )
     }
 
     override fun beginBatchEdit(): Boolean {

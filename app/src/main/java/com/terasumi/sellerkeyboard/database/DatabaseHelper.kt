@@ -5,9 +5,18 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.database.sqlite.transaction
+import com.terasumi.sellerkeyboard.MyApplication
+
+/** The one connection of this process. It stays open: opening it again costs more than keeping it. */
+internal val Context.database: DatabaseHelper get() = (applicationContext as MyApplication).database
 
 class DatabaseHelper(context: Context) :
     SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
+
+    init {
+        // The keyboard reads replies while the clipboard history is being written.
+        setWriteAheadLoggingEnabled(true)
+    }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(SnippetsTable.SQL_CREATE_TABLE)

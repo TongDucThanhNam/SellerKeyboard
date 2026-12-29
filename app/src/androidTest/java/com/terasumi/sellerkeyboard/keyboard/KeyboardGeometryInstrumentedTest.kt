@@ -94,7 +94,8 @@ class KeyboardGeometryInstrumentedTest {
         }
 
         initialLayout.rows.flatten().forEach { key ->
-            composeRule.onNodeWithContentDescription(key.contentDescription)
+            val name = if (key.role == KeyboardKeyRole.LAYOUT_SWITCH) "Numbers and symbols" else key.contentDescription
+            composeRule.onNodeWithContentDescription(name)
                 .assertHasClickAction()
                 .assert(
                     SemanticsMatcher.expectValue(
@@ -119,7 +120,6 @@ class KeyboardGeometryInstrumentedTest {
             sensitiveMode.value = true
         }
         composeRule.onNodeWithContentDescription("Caps Lock on").assertHasClickAction()
-        composeRule.onNodeWithContentDescription("Keyboard").assertHasClickAction()
         composeRule.onNodeWithContentDescription("Settings").assertHasClickAction()
     }
 

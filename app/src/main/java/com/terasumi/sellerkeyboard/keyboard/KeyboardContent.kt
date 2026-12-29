@@ -32,10 +32,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.terasumi.sellerkeyboard.R
 import com.terasumi.sellerkeyboard.ime.ActiveImeSurface
-import com.terasumi.sellerkeyboard.ime.EditorInfoPolicy
 import com.terasumi.sellerkeyboard.ime.EditorSession
-import com.terasumi.sellerkeyboard.ime.RichContentDecision
-import com.terasumi.sellerkeyboard.ime.RichContentPolicy
+import com.terasumi.sellerkeyboard.ime.acceptsPictures
+import com.terasumi.sellerkeyboard.ime.policy
 import com.terasumi.sellerkeyboard.keyboard.theme.KeyboardColors
 import com.terasumi.sellerkeyboard.keyboard.theme.KeyboardTheme
 import com.terasumi.sellerkeyboard.keyboard.theme.keyboardColors
@@ -96,7 +95,7 @@ internal fun KeyboardContent(host: KeyboardHost) {
                 colors = colors,
                 isLandscape = isLandscape,
                 page = page,
-                toolbar = {
+                toolbar = { onShowSuggestions ->
                     entry.field?.let { field ->
                         InImeEntryBar(field, colors)
                         return@KeyboardStrip
@@ -115,7 +114,8 @@ internal fun KeyboardContent(host: KeyboardHost) {
                         onStopVoice = {
                             host.voice?.cancel()
                             host.showSurface(surfaceBeforeVoice)
-                        }
+                        },
+                        onShowSuggestions = onShowSuggestions
                     )
                 },
                 voiceActions = VoiceActions(
@@ -160,7 +160,8 @@ private fun Toolbar(
     page: KeyboardPage,
     onSelectPage: (KeyboardPage) -> Unit,
     onStartVoice: () -> Unit,
-    onStopVoice: () -> Unit
+    onStopVoice: () -> Unit,
+    onShowSuggestions: (() -> Unit)?
 ) {
     val session = host.session
     val voiceState = host.voice?.state?.collectAsState()?.value
@@ -190,7 +191,8 @@ private fun Toolbar(
         onVoiceInput = {
             host.playKeyFeedback()
             if (isVoiceActive) onStopVoice() else onStartVoice()
-        }
+        },
+        onShowSuggestions = onShowSuggestions
     )
 }
 
@@ -211,6 +213,7 @@ private fun Keys(host: KeyboardHost, colors: KeyboardColors, isLandscape: Boolea
             override fun beginCursorGesture(): Int = host.input.beginCursorGesture()
             override fun onKeyDown() = host.playKeyFeedback()
             override fun onToggleLanguage() = host.toggleVietnamese()
+            override fun onSwitchKeyboard() = host.switchKeyboard()
             override fun onAction(action: KeyboardAction) {
                 AndroidPerformanceTracer.trace("SellerKeyboard.keyDispatch") {
                     if (action == KeyboardAction.OpenEmoji) {
@@ -226,7 +229,8 @@ private fun Keys(host: KeyboardHost, colors: KeyboardColors, isLandscape: Boolea
     KeyboardKeys(
         rows = { rows.value },
         isCapsLockOn = { host.runtime.shiftMode == ShiftMode.CAPS_LOCK },
-        style = keyStyle(preferences, colors, isLandscape),
+        style = keyStyle(preferences, colors, isLandscape)
+            .copy(offersKeyboardSwitch = host.offersKeyboardSwitch),
         spaceBar = spaceBarLabel(host.session, host.isVietnameseOn, stringResource(R.string.vietnamese_input)),
         input = input,
         isShown = isShown
@@ -284,6 +288,7 @@ private fun Panel(
                 preferredReplyPackId = host.session.preferredReplyPackId,
                 customerMessage = shown.customerMessage,
                 replyToFill = shown.replyToFill,
+                pictureTarget = PictureTarget(host.session.acceptsPictures(), host::commitStoredPicture),
                 onAddReply = host::openApp,
                 onOpenTool = { toolId ->
                     when (toolId) {
@@ -305,6 +310,7 @@ private fun Panel(
             )
             KeyboardPage.Emoji -> EmojiKeyboard(
                 isLandscape = isLandscape,
+                remembersRecents = host.session.privacy.canLearn,
                 onEmoji = { host.input.perform(KeyboardAction.KeyPress(it)) }
             )
             KeyboardPage.Translate -> host.translation?.let { translation ->
@@ -326,11 +332,7 @@ private fun Panel(
             }
             KeyboardPage.Products -> ProductKeyboard(
                 isLandscape = isLandscape,
-                canCommitImage = RichContentPolicy.decide(
-                    privacy = host.session.privacy,
-                    supportedMimeTypes = host.session.supportedMimeTypes,
-                    requestedMimeType = "image/jpeg"
-                ) == RichContentDecision.COMMIT_RICH_CONTENT,
+                canCommitImage = host.session.acceptsPictures(),
                 onInsertText = { host.input.perform(KeyboardAction.KeyPress(it)) },
                 onCommitImageWithFallback = host::commitProductImage
             )
@@ -359,8 +361,6 @@ internal fun panelHeight(preferences: KeyboardPreferences, isLandscape: Boolean)
     val hasNumberRow = preferences.numberRow && !isLandscape
     return pitch * 4 + if (hasNumberRow) numberRowPitch(preferences.heightPreset) else 0.dp
 }
-
-private fun EditorSession.policy() = EditorInfoPolicy(inputType = inputType, privacy = privacy)
 
 @Composable
 private fun navigationBarHeight(): Dp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()

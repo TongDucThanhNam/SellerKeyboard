@@ -2,12 +2,14 @@ package com.terasumi.sellerkeyboard.suggestion
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.terasumi.sellerkeyboard.performance.PerformanceTracer
 import com.terasumi.sellerkeyboard.performance.trace
 
@@ -39,9 +41,13 @@ class CandidateController(
         val displayTraceCookie = requestGeneration.toInt()
         performanceTracer.beginAsync(CANDIDATE_DISPLAY_TRACE, displayTraceCookie)
         pendingDisplayTraceCookie = displayTraceCookie
-        queryJob = scope.launch(workerDispatcher) {
-            val (candidates, correction) = performanceTracer.trace("SellerKeyboard.candidateQuery") {
-                provider.suggest(query) to provider.autoCorrection(query)
+        // The answer comes back to the thread of the requests, so none can slip in between the
+        // check and the update.
+        queryJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val (candidates, correction) = withContext(workerDispatcher) {
+                performanceTracer.trace("SellerKeyboard.candidateQuery") {
+                    provider.suggest(query) to provider.autoCorrection(query)
+                }
             }
             if (requestGeneration == generation) {
                 if (candidates.isEmpty()) {

@@ -1,9 +1,11 @@
 package com.terasumi.sellerkeyboard.keyboard
 
-import com.terasumi.sellerkeyboard.ime.InputConnectionOps
 import com.terasumi.sellerkeyboard.ime.EditorSession
-import com.terasumi.sellerkeyboard.suggestion.AutoCorrectionUndoTracker
+import com.terasumi.sellerkeyboard.ime.InputConnectionOps
+import com.terasumi.sellerkeyboard.seller.SlashShortcutPolicy
 import com.terasumi.sellerkeyboard.seller.TemplateInsertionUndoTracker
+import com.terasumi.sellerkeyboard.suggestion.AutoCorrectionUndoTracker
+import com.terasumi.sellerkeyboard.suggestion.TokenContextParser
 import com.terasumi.sellerkeyboard.vietnamese.TelexProcessor
 
 internal data class KeyboardDispatchResult(
@@ -176,15 +178,17 @@ internal class KeyboardActionDispatcher(
 
             is KeyboardAction.AcceptCandidate -> {
                 val replacement = action.text + " "
+                val word = wordAtCursor()
                 val processor = telexProcessor?.takeIf { isTelexEnabled() && it.isComposing }
-                hasAutomaticSpace = if (processor?.composingText?.length == action.replaceBeforeUtf16) {
-                    processor.replaceComposing(replacement)
-                } else {
-                    finishTelexAsShown()
-                    inputConnectionOps.replaceBeforeCursor(
-                        beforeUtf16Length = action.replaceBeforeUtf16,
-                        replacement = replacement
-                    )
+                hasAutomaticSpace = when {
+                    // The word it belongs to has been finished in the meantime.
+                    action.completesWord && word.isEmpty() -> false
+                    processor?.composingText?.length == word.length ->
+                        processor.replaceComposing(replacement)
+                    else -> {
+                        finishTelexAsShown()
+                        inputConnectionOps.replaceBeforeCursor(word.length, replacement)
+                    }
                 }
             }
 
@@ -213,10 +217,10 @@ internal class KeyboardActionDispatcher(
 
             is KeyboardAction.InsertTemplate -> {
                 commitTelexComposingIfEnabled()
-                val inserted = inputConnectionOps.replaceBeforeCursor(
-                    beforeUtf16Length = action.replaceBeforeUtf16,
-                    replacement = action.text
-                )
+                val shortcut = wordAtCursor()
+                    .takeIf { action.replacesShortcut && SlashShortcutPolicy.shouldQuery(it, isSensitive = false) }
+                    .orEmpty()
+                val inserted = inputConnectionOps.replaceBeforeCursor(shortcut.length, action.text)
                 if (inserted) {
                     templateInsertionUndoTracker.record(
                         sessionId = editorSessionProvider().id,
@@ -326,6 +330,9 @@ internal class KeyboardActionDispatcher(
         return before.length == 2 && before[1] == ' ' &&
             !before[0].isLetterOrDigit() && !before[0].isWhitespace()
     }
+
+    private fun wordAtCursor(): String =
+        TokenContextParser.parse(inputConnectionOps.getTextBeforeCursor()).currentToken
 
     /** Ends the composition with exactly the text on screen, whose length the caller relies on. */
     private fun finishTelexAsShown() {

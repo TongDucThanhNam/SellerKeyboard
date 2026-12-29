@@ -61,7 +61,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.net.toUri
 import com.bumptech.glide.Glide
 import com.terasumi.sellerkeyboard.R
-import com.terasumi.sellerkeyboard.database.DatabaseHelper
+import com.terasumi.sellerkeyboard.database.database
 import com.terasumi.sellerkeyboard.database.SnippetImageStore
 import com.terasumi.sellerkeyboard.database.Snippets
 import kotlinx.coroutines.CancellationException
@@ -108,7 +108,7 @@ internal fun SnippetFormScreen(snippetId: Int?, onBack: () -> Unit) {
     LaunchedEffect(snippetId) {
         if (isRead || snippetId == null) return@LaunchedEffect
         val snippet = withContext(Dispatchers.IO) {
-            DatabaseHelper(context).use { SnippetsDao(it).fetchSnippetById(snippetId) }
+            SnippetsDao(context.database).fetchSnippetById(snippetId)
         }
         saved = SnippetText(
             title = snippet?.title.orEmpty(),
@@ -303,13 +303,11 @@ private suspend fun store(context: Context, id: Int?, title: String, content: St
         // Writing a stored picture again would lose quality with every edit.
         images.storedPath(link.toUri()) ?: images.save(loadPicture(context, link, FULL_SIZE_PX))
     }
-    DatabaseHelper(context).use { helper ->
-        val dao = SnippetsDao(helper)
-        if (id == null) {
-            dao.insertSnippet(Snippets(0, title, content, paths))
-        } else {
-            dao.updateSnippetById(id, title, content, paths)
-        }
+    val dao = SnippetsDao(context.database)
+    if (id == null) {
+        dao.insertSnippet(Snippets(0, title, content, paths))
+    } else {
+        dao.updateSnippetById(id, title, content, paths)
     }
 }
 

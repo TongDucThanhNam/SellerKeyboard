@@ -1,6 +1,8 @@
 package com.terasumi.sellerkeyboard.ime
 
 import org.junit.Assert.assertEquals
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -84,23 +86,43 @@ class EditorInfoPolicyTest {
     }
 
     @Test
-    fun writingToolsOptOut_andPrivateProfile_onlyKeepPlainTyping() {
-        val writingToolsDisabled = EditorInfoPolicy.fromInputType(
-            inputType = typeClassText,
-            writingToolsEnabled = false
-        )
-        val privateProfile = EditorInfoPolicy.fromInputType(
-            inputType = typeClassText,
-            isPrivateProfile = true
-        )
+    fun privateProfile_onlyKeepsPlainTyping() {
+        val policy = EditorInfoPolicy.fromInputType(inputType = typeClassText, isPrivateProfile = true)
 
-        listOf(writingToolsDisabled, privateProfile).forEach { policy ->
-            assertTrue(policy.isSensitiveField)
-            assertTrue(policy.canUseTelex)
-            assertTrue(policy.canAutoCapitalize)
-            assertFalse(policy.canShowClipboard)
-            assertFalse(policy.canUseVoiceTyping)
-            assertTrue(policy.canUseInlineAutofill)
-        }
+        assertTrue(policy.isSensitiveField)
+        assertTrue(policy.canUseTelex)
+        assertTrue(policy.canAutoCapitalize)
+        assertFalse(policy.canShowClipboard)
+        assertFalse(policy.canUseVoiceTyping)
+        assertTrue(policy.canUseInlineAutofill)
+    }
+
+    /** What a number field looks like on Android 16, where only plain text keeps writing tools. */
+    @Test
+    fun numberFieldWithoutWritingTools_isNotASecret() {
+        val policy = EditorInfoPolicy.fromInputType(inputType = typeClassNumber, writingToolsEnabled = false)
+
+        assertFalse(policy.isSensitiveField)
+        assertTrue(policy.canShowClipboard)
+        assertTrue(policy.privacy.canUseSellerTools)
+    }
+
+    @Test
+    fun editorFlags_areRespected() {
+        val noSuggestions = EditorInfoPolicy.fromInputType(typeClassText or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+        assertFalse(noSuggestions.privacy.canOfferCandidates)
+        assertTrue(noSuggestions.canUseTelex)
+
+        val incognito = EditorInfoPolicy.fromInputType(
+            typeClassText,
+            imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        )
+        assertFalse(incognito.canCaptureClipboard)
+        assertTrue(incognito.canShowClipboard)
+        assertTrue(incognito.canUseTelex)
+
+        val asciiOnly = EditorInfoPolicy.fromInputType(typeClassText, imeOptions = EditorInfo.IME_FLAG_FORCE_ASCII)
+        assertFalse(asciiOnly.canUseTelex)
+        assertTrue(asciiOnly.privacy.canOfferClipboard)
     }
 }

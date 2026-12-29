@@ -1,32 +1,24 @@
 package com.terasumi.sellerkeyboard.service
 
 import android.Manifest
-import android.content.Context
-import android.content.ClipDescription
 import android.content.ContentValues.TAG
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
-import android.net.Uri
-import androidx.core.net.toUri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
+import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.InputMethodSubtype
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.CompletionInfo
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.core.content.FileProvider
 import androidx.core.content.ContextCompat
-import androidx.core.view.inputmethod.InputConnectionCompat
-import androidx.core.view.inputmethod.InputContentInfoCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -36,9 +28,6 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import com.bumptech.glide.Glide
-import com.bumptech.glide.request.target.CustomTarget
-import com.bumptech.glide.request.transition.Transition
 import com.terasumi.sellerkeyboard.HomeActivity
 import com.terasumi.sellerkeyboard.autofill.AndroidInlineAutofillRequestFactory
 import com.terasumi.sellerkeyboard.autofill.InlineAutofillController
@@ -47,7 +36,7 @@ import com.terasumi.sellerkeyboard.autofill.EditorCompletionItem
 import com.terasumi.sellerkeyboard.clipboard.ActiveClipboardReader
 import com.terasumi.sellerkeyboard.clipboard.ClipboardRepository
 import com.terasumi.sellerkeyboard.clipboard.SQLiteClipboardStore
-import com.terasumi.sellerkeyboard.database.DatabaseHelper
+import com.terasumi.sellerkeyboard.database.database
 import com.terasumi.sellerkeyboard.ime.EditorInfoPolicy
 import com.terasumi.sellerkeyboard.ime.AuthenticationFieldDetector
 import com.terasumi.sellerkeyboard.ime.EditorSession
@@ -58,8 +47,7 @@ import com.terasumi.sellerkeyboard.ime.EditorSessionRequest
 import com.terasumi.sellerkeyboard.ime.EditorSessionResolver
 import com.terasumi.sellerkeyboard.ime.EditorTextTracker
 import com.terasumi.sellerkeyboard.ime.InputConnectionOps
-import com.terasumi.sellerkeyboard.ime.RichContentDecision
-import com.terasumi.sellerkeyboard.ime.RichContentPolicy
+import com.terasumi.sellerkeyboard.ime.policy
 import com.terasumi.sellerkeyboard.keyboard.KeyboardContentView
 import com.terasumi.sellerkeyboard.keyboard.KeyboardHost
 import com.terasumi.sellerkeyboard.keyboard.KeyboardInputController
@@ -67,6 +55,7 @@ import com.terasumi.sellerkeyboard.keyboard.KeyboardRuntimeCoordinator
 import com.terasumi.sellerkeyboard.keyboard.KeyboardRuntimeState
 import com.terasumi.sellerkeyboard.keyboard.TypingObserver
 import com.terasumi.sellerkeyboard.keyboard.TypingOptions
+import com.terasumi.sellerkeyboard.keyboard.PhysicalKeyboard
 import com.terasumi.sellerkeyboard.keyboard.openHome
 import com.terasumi.sellerkeyboard.keyboard.openKeyboardSettings
 import com.terasumi.sellerkeyboard.settings.KeyboardSettingsRepository
@@ -86,7 +75,6 @@ import com.terasumi.sellerkeyboard.profile.SharedPreferencesAppProfileStore
 import com.terasumi.sellerkeyboard.profile.applyTo
 import com.terasumi.sellerkeyboard.performance.AndroidPerformanceTracer
 import com.terasumi.sellerkeyboard.seller.SellerShortcutController
-import com.terasumi.sellerkeyboard.seller.ProductImageSourcePolicy
 import com.terasumi.sellerkeyboard.database.SellerReplyTemplateDao
 import com.terasumi.sellerkeyboard.vietnamese.TonePlacement
 import com.terasumi.sellerkeyboard.voice.AndroidSpeechRecognizerRepository
@@ -97,11 +85,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
 import java.lang.ref.WeakReference
 import java.util.function.Consumer
 
@@ -135,7 +119,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
 
     private val clipboardHistoryRepository: ClipboardRepository by lazy {
         ClipboardRepository(
-            store = SQLiteClipboardStore(DatabaseHelper(this)),
+            store = SQLiteClipboardStore(database),
             historyEnabled = { settingsRepository.clipboardHistoryEnabled },
             autoDeleteDays = { settingsRepository.clipboardAutoDeleteDays },
             worker = Dispatchers.IO.limitedParallelism(1).asExecutor()
@@ -181,7 +165,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
     private val translationController = MlKitTranslationController()
     private val appProfileStore by lazy { SharedPreferencesAppProfileStore(this) }
     private val sellerShortcutControllerDelegate = lazy {
-        val dao = SellerReplyTemplateDao(DatabaseHelper(this))
+        val dao = SellerReplyTemplateDao(database)
         SellerShortcutController(serviceScope) { query ->
             val session = this.session
             dao.listActive(
@@ -220,12 +204,25 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
     private val session: EditorSession get() = editorSessionCoordinator.state.value
     private var nextEditorSessionId = 0L
 
+    /** Changes with the text field, but not when the same field restarts its input. */
+    private var editorId = 0L
+
     private val editorTextTracker = EditorTextTracker()
     private val inputConnectionOps =
         InputConnectionOps.fromInputConnection(editorTextTracker) { currentInputConnection }
     private val keyFeedback by lazy { KeyFeedback(this) }
+    private val pictureInserter by lazy {
+        PictureInserter(
+            service = this,
+            scope = serviceScope,
+            session = { session },
+            currentEditor = { editorId },
+            insertText = { inputConnectionOps.commitText(it) }
+        )
+    }
     private var settingsSubscription: AutoCloseable? = null
     private var isInputViewVisible = false
+    private val offersKeyboardSwitch = mutableStateOf(false)
 
     /** Settings are read when a field opens and when one changes, never on a key press. */
     private val settings = mutableStateOf(ActiveSettings())
@@ -269,6 +266,8 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         )
     }
 
+    private val physicalKeyboard by lazy { PhysicalKeyboard(inputController) }
+
     private val keyboardHost = object : KeyboardHost {
         override val session: EditorSession get() = this@SellerKeyboard.session
         override val runtime: KeyboardRuntimeState get() = keyboardRuntimeCoordinator.state.value
@@ -286,6 +285,13 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         override val shortcuts: SellerShortcutController get() = sellerShortcutController
         override val voice: VoiceTypingController get() = voiceTypingController
         override val translation: MlKitTranslationController get() = translationController
+
+        override val offersKeyboardSwitch: Boolean get() = this@SellerKeyboard.offersKeyboardSwitch.value
+
+        override fun switchKeyboard() {
+            playKeyFeedback()
+            getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+        }
 
         override fun toggleVietnamese() {
             if (session.languageMode != KeyboardLanguageMode.VIETNAMESE_ENGLISH) return
@@ -305,6 +311,10 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         override fun commitProductImage(imageUrl: String, fallbackText: String) {
             inputController.finishComposing()
             doCommitContent(imageUrl, fallbackText)
+        }
+        override fun commitStoredPicture(picture: File): Boolean {
+            inputController.finishComposing()
+            return pictureInserter.insertStored(picture)
         }
         override fun openSettings() = openKeyboardSettings()
         override fun openApp() = openHome()
@@ -333,6 +343,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        if (!restarting) editorId += 1
         val previousSurface = session.activeSurface
         startSession(attribute, keepSurface = restarting)
         if (restarting) updateActiveSurface(previousSurface)
@@ -360,13 +371,28 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         isInputViewVisible = true
         if (session.id == 0L) startSession(info, keepSurface = false)
         inputController.refresh()
-        if (currentEditorInfoPolicy().canShowClipboard) {
+        offersKeyboardSwitch.value = hasKeyboardToSwitchTo()
+        val policy = currentEditorInfoPolicy()
+        if (policy.canCaptureClipboard) {
             activeClipboardReader.start()
-            clipboardHistoryRepository.post { refresh() }
         } else if (activeClipboardReaderDelegate.isInitialized()) {
             activeClipboardReader.stop()
         }
+        if (policy.canShowClipboard) clipboardHistoryRepository.post { refresh() }
     }
+
+    private fun hasKeyboardToSwitchTo(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return shouldOfferSwitchingToNextInputMethod()
+        val token = window?.window?.attributes?.token ?: return false
+        @Suppress("DEPRECATION")
+        return getSystemService(InputMethodManager::class.java)?.shouldOfferSwitchingToNextInputMethod(token) == true
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        (session.id != 0L && physicalKeyboard.onKeyDown(event)) || super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        physicalKeyboard.onKeyUp(event) || super.onKeyUp(keyCode, event)
 
     override fun onFinishInputView(finishingInput: Boolean) {
         isInputViewVisible = false
@@ -515,131 +541,11 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
             KeyboardLanguageMode.VIETNAMESE_ENGLISH -> "vi-VN"
         }
 
-    private val flag: Int
-        get() = InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION // or 0
+    fun doCommitContent(imageUrl: String, fallbackText: String = imageUrl) =
+        pictureInserter.insertFromWeb(imageUrl, fallbackText)
 
-    fun doCommitContent(imageUrl: String, fallbackText: String = imageUrl) {
-        doCommitContentInternal(imageUrl, fallbackText, allowTestSource = false)
-    }
-
-    internal fun doCommitTestContent(imageUrl: String, fallbackText: String = imageUrl) {
-        doCommitContentInternal(imageUrl, fallbackText, allowTestSource = true)
-    }
-
-    private fun doCommitContentInternal(
-        imageUrl: String,
-        fallbackText: String,
-        allowTestSource: Boolean
-    ) {
-        val session = this.session
-        val sessionId = session.id
-        fun commitFallbackIfCurrent() {
-            if (session.id == sessionId) {
-                inputConnectionOps.commitText(fallbackText)
-            }
-        }
-        if (!isAllowedProductImageLoadSource(imageUrl, allowTestSource)) {
-            commitFallbackIfCurrent()
-            return
-        }
-        val decision = RichContentPolicy.decide(
-            privacy = session.privacy,
-            supportedMimeTypes = session.supportedMimeTypes,
-            requestedMimeType = IMAGE_MIME_TYPE
-        )
-        if (decision == RichContentDecision.TEXT_FALLBACK) {
-            commitFallbackIfCurrent()
-            return
-        }
-        Glide.with(this).load(imageUrl).into(object : CustomTarget<Drawable>() {
-            override fun onResourceReady(resource: Drawable, transition: Transition<in Drawable>?) {
-                val bitmap = (resource as? BitmapDrawable)?.bitmap
-                if (bitmap == null) {
-                    commitFallbackIfCurrent()
-                    return
-                }
-                serviceScope.launch {
-                    try {
-                        val tempFile = withContext(Dispatchers.IO) {
-                            val shareCache = File(cacheDir, "seller_product_shares").apply {
-                                mkdirs()
-                            }
-                            shareCache.listFiles()
-                                ?.sortedByDescending(File::lastModified)
-                                ?.drop(MAX_SHARED_PRODUCT_CACHE_FILES - 1)
-                                ?.forEach(File::delete)
-                            File.createTempFile("product_", ".jpg", shareCache).apply {
-                                FileOutputStream(this).use {
-                                    bitmap.compress(
-                                        Bitmap.CompressFormat.JPEG,
-                                        100,
-                                        it
-                                    )
-                                }
-                            }
-                        }
-                        val uri = FileProvider.getUriForFile(
-                            this@SellerKeyboard,
-                            "com.terasumi.sellerkeyboard.fileprovider",
-                            tempFile
-                        )
-                        val inputContentInfo = InputContentInfoCompat(
-                            uri,
-                            ClipDescription("Seller product image", arrayOf(IMAGE_MIME_TYPE)),
-                            null
-                        )
-                        val committed = session.id == sessionId &&
-                            InputConnectionCompat.commitContent(
-                                currentInputConnection,
-                                currentInputEditorInfo,
-                                inputContentInfo,
-                                flag,
-                                null
-                            )
-                        if (!committed) {
-                            commitFallbackIfCurrent()
-                        }
-                    } catch (e: IOException) {
-                        Log.e(TAG, "Content commit failed: ${e.javaClass.simpleName}")
-                        commitFallbackIfCurrent()
-                    } catch (e: RuntimeException) {
-                        Log.e(TAG, "Target editor rejected content: ${e.javaClass.simpleName}")
-                        commitFallbackIfCurrent()
-                    }
-                }
-            }
-
-            override fun onLoadFailed(errorDrawable: Drawable?) {
-                commitFallbackIfCurrent()
-            }
-
-            override fun onLoadCleared(placeholder: Drawable?) {
-                // Clean up the resources
-            }
-        })
-    }
-
-    private fun isAllowedProductImageLoadSource(
-        imageUrl: String,
-        allowTestSource: Boolean
-    ): Boolean {
-        if (ProductImageSourcePolicy.evaluate(imageUrl, sellerAuthorized = true).canShare) {
-            return true
-        }
-        if (!allowTestSource) return false
-
-        val uri = imageUrl.toUri()
-        if (uri.scheme.equals("http", ignoreCase = true) &&
-            uri.host == "127.0.0.1" && uri.port == DEBUG_REMOTE_IMAGE_TEST_PORT) {
-            return true
-        }
-        if (!uri.scheme.equals("file", ignoreCase = true) || uri.path.isNullOrBlank()) {
-            return false
-        }
-        return runCatching {
-            File(uri.path!!).canonicalFile.toPath().startsWith(cacheDir.canonicalFile.toPath())
-        }.getOrDefault(false)
-    }
+    internal fun doCommitTestContent(imageUrl: String, fallbackText: String = imageUrl) =
+        pictureInserter.insertFromWeb(imageUrl, fallbackText, allowTestSource = true)
 
     fun isClipboardHistoryEnabled(): Boolean {
         return settingsRepository.clipboardHistoryEnabled
@@ -689,7 +595,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
     fun currentEditorInfoPolicy(): EditorInfoPolicy {
         val session = this.session
         return if (session.id != 0L) {
-            EditorInfoPolicy(inputType = session.inputType, privacy = session.privacy)
+            session.policy()
         } else {
             EditorInfoPolicy.fromInputType(currentInputEditorInfo?.inputType ?: 0)
         }
@@ -833,8 +739,5 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         internal fun activeInstanceForTests(): SellerKeyboard? = activeInstanceReference?.get()
 
         private const val INITIAL_CONTEXT_UTF16 = 128
-        private const val MAX_SHARED_PRODUCT_CACHE_FILES = 5
-        private const val DEBUG_REMOTE_IMAGE_TEST_PORT = 18080
-        private const val IMAGE_MIME_TYPE = "image/jpeg"
     }
 }

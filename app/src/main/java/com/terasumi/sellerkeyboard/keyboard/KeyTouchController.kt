@@ -40,6 +40,10 @@ internal interface KeyTouchTarget {
     fun onKeyDown()
     fun onAction(action: KeyboardAction)
     fun onToggleLanguage()
+
+    /** Whether holding the emoji key leads to the other keyboards of the device. */
+    val offersKeyboardSwitch: Boolean
+    fun onSwitchKeyboard()
 }
 
 /** The row of extra characters above a held key. */
@@ -132,7 +136,7 @@ internal class KeyTouchController(
             return
         }
         if (cancelDrags()) return
-        commitEarlierFingers()
+        commitEarlierFingers(uptimeMillis)
         val bounds = target.geometry.keyAt(position) ?: return
         val press = Press(bounds, position, uptimeMillis)
         presses[id] = press
@@ -201,22 +205,31 @@ internal class KeyTouchController(
                 uptimeMillis - press.startMillis >= config.spaceHoldMillis -> target.onToggleLanguage()
                 else -> target.onAction(press.bounds.key.action)
             }
-            KeyboardKeyRole.ENTER, KeyboardKeyRole.EMOJI ->
+            KeyboardKeyRole.ENTER, KeyboardKeyRole.EMOJI -> when {
                 // Sliding off takes the press back: sending by accident cannot be undone.
-                if (isStillOn(press.bounds, position)) target.onAction(press.bounds.key.action)
-            else -> commit(press)
+                !isStillOn(press.bounds, position) -> Unit
+                press.role == KeyboardKeyRole.EMOJI && target.offersKeyboardSwitch &&
+                    uptimeMillis - press.startMillis >= config.spaceHoldMillis -> target.onSwitchKeyboard()
+                else -> target.onAction(press.bounds.key.action)
+            }
+            else -> commit(press, uptimeMillis)
         }
     }
 
-    /** Types what [press] stands for, without the parts that only make sense on release. */
-    private fun commit(press: Press) {
+    /**
+     * Types what [press] stands for, without the parts that only make sense on release.
+     *
+     * A busy main thread can run the hold timer before it sees that the finger was lifted long
+     * ago. The times of the touches tell a tap from a hold also then.
+     */
+    private fun commit(press: Press, uptimeMillis: Long) {
         press.timer?.cancel()
         press.isFinished = true
         when (press.role) {
             KeyboardKeyRole.CHARACTER -> {
                 val openPanel = panel
-                if (openPanel != null) {
-                    panel = null
+                panel = null
+                if (openPanel != null && uptimeMillis - press.startMillis >= config.alternativesHoldMillis) {
                     chooseAlternative(openPanel, openPanel.selectedIndex)
                 } else {
                     target.onAction(press.bounds.key.action)
@@ -230,8 +243,8 @@ internal class KeyTouchController(
         }
     }
 
-    private fun commitEarlierFingers() {
-        presses.values.filterNot { it.isFinished || it.isModifier }.forEach(::commit)
+    private fun commitEarlierFingers(uptimeMillis: Long) {
+        presses.values.filterNot { it.isFinished || it.isModifier }.forEach { commit(it, uptimeMillis) }
     }
 
     private fun cancel(press: Press) {
