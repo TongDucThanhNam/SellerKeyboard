@@ -115,6 +115,16 @@ class KeyTouchControllerTest {
     }
 
     @Test
+    fun liftingShiftBeforeTheLetter_stillTypesACapital() {
+        val surface = Surface()
+        surface.down(1, "shift")
+        surface.down(2, "b", state = KeyboardState.CAPS)
+        surface.up(1, "shift")
+        surface.up(2, "b")
+        assertEquals(listOf("B"), surface.actions.filterIsInstance<KeyboardAction.KeyPress>().map { it.key })
+    }
+
+    @Test
     fun holdingShift_lastsForEveryLetterUntilItIsLifted() {
         val surface = Surface()
         surface.down(1, "shift")
