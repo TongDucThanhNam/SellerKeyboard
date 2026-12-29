@@ -1,6 +1,7 @@
 package com.terasumi.sellerkeyboard.keyboard
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -33,8 +34,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -76,7 +79,17 @@ internal fun toolbarItemsForPrivacy(
     pageItems
 }
 
-/** The tools in the order the user chose, after the way back to the letters. */
+/**
+ * The first place is for the settings on the letters, and for the way back to them on a panel.
+ * So every other tool stays where it is when a panel opens.
+ */
+internal fun toolbarItemsOn(page: KeyboardPage, items: List<KeyboardPageItem>): List<KeyboardPageItem> {
+    val (first, tools) = items.partition { it.toolId == "keyboard" || it.toolId == "settings" }
+    val wanted = if (page == KeyboardPage.Keyboard) "settings" else "keyboard"
+    return listOfNotNull(first.firstOrNull { it.toolId == wanted } ?: first.firstOrNull()) + tools
+}
+
+/** The tools in the order the user chose. */
 @Composable
 internal fun rememberToolbarItems(order: List<String>): List<KeyboardPageItem> {
     val items = listOf(
@@ -136,8 +149,7 @@ internal fun KeyboardToolbar(
     onOpenSettings: () -> Unit,
     onVoiceInput: () -> Unit
 ) {
-    // Settings stay one tap away on the letters page, which leaves room for every panel here.
-    val shownItems = if (currentPage == KeyboardPage.Keyboard) pageItems else pageItems.filter { it.toolId != "settings" }
+    val shownItems = toolbarItemsOn(currentPage, pageItems)
     val isCrowded = shownItems.size > MAX_EVEN_ITEMS && !isLandscape
     Row(
         modifier = Modifier
@@ -200,6 +212,9 @@ internal fun ToolbarButton(
     isSelected: Boolean = false,
     isEnabled: Boolean = true
 ) {
+    // Read while drawing only, so its animation composes nothing again.
+    val selection = animateFloatAsState(if (isSelected) 1f else 0f, tween(SELECT_MILLIS), label = "selected")
+    val restTint = if (isEnabled) colors.iconColor.copy(alpha = 0.8f) else colors.hintColor.copy(alpha = 0.4f)
     Box(
         modifier = modifier
             .fillMaxHeight()
@@ -211,17 +226,13 @@ internal fun ToolbarButton(
             modifier = Modifier
                 .size(38.dp)
                 .clip(CircleShape)
-                .background(if (isSelected) colors.keyActionBackground else Color.Transparent),
+                .drawBehind { drawRect(colors.keyActionBackground, alpha = selection.value) },
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = icon,
+                painter = rememberVectorPainter(icon),
+                tint = { lerp(restTint, colors.onActionColor, selection.value) },
                 contentDescription = null,
-                tint = when {
-                    !isEnabled -> colors.hintColor.copy(alpha = 0.4f)
-                    isSelected -> colors.onActionColor
-                    else -> colors.iconColor.copy(alpha = 0.8f)
-                },
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -229,3 +240,4 @@ internal fun ToolbarButton(
 }
 
 private const val MAX_EVEN_ITEMS = 8
+private const val SELECT_MILLIS = 130

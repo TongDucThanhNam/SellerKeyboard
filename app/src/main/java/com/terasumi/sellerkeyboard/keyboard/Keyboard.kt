@@ -20,11 +20,13 @@ import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -177,7 +179,9 @@ internal fun KeyboardKeys(
     isCapsLockOn: () -> Boolean,
     style: KeyboardKeyStyle,
     spaceBar: SpaceBarLabel,
-    input: KeyboardKeyInput
+    input: KeyboardKeyInput,
+    /** False while the keys are kept ready behind something else. */
+    isShown: () -> Boolean = { true }
 ) {
     BoxWithConstraints(
         modifier = Modifier.fillMaxWidth().background(style.colors.keyboardBackground),
@@ -212,6 +216,10 @@ internal fun KeyboardKeys(
             style = style,
             input = input
         )
+        // A finger that is still down must not go on deleting where nobody can see it.
+        LaunchedEffect(controller, isShown) {
+            snapshotFlow(isShown).collect { if (!it) controller.cancelAll() }
+        }
 
         Box(
             modifier = Modifier

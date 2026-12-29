@@ -32,6 +32,8 @@ import com.terasumi.sellerkeyboard.main.ProductsScreen
 import com.terasumi.sellerkeyboard.main.ReplyPackScreen
 import com.terasumi.sellerkeyboard.main.ReplyTemplatesScreen
 import com.terasumi.sellerkeyboard.main.SnippetFormScreen
+import com.terasumi.sellerkeyboard.main.screenEnter
+import com.terasumi.sellerkeyboard.main.screenExit
 import com.terasumi.sellerkeyboard.service.SellerKeyboard
 import com.terasumi.sellerkeyboard.ui.theme.SellerKeyboardTheme
 import androidx.core.content.ContextCompat
@@ -183,7 +185,8 @@ fun MainScreen(
 ) {
     val navController = rememberNavController()
     val startDestination = if (isSellerKeyboardEnabled) AppRoute.HOME else AppRoute.BOARDING
-    val goBack: () -> Unit = { navController.popBackStack() }
+    // A second tap while the screen is still leaving would otherwise remove the last one as well.
+    val goBack: () -> Unit = { if (navController.previousBackStackEntry != null) navController.popBackStack() }
 
     LaunchedEffect(isSellerKeyboardEnabled) {
         val currentRoute = navController.currentDestination?.route
@@ -209,7 +212,14 @@ fun MainScreen(
         }
     }
 
-    NavHost(navController = navController, startDestination = startDestination) {
+    NavHost(
+        navController = navController,
+        startDestination = startDestination,
+        enterTransition = { screenEnter(isForward = true) },
+        exitTransition = { screenExit(isForward = true) },
+        popEnterTransition = { screenEnter(isForward = false) },
+        popExitTransition = { screenExit(isForward = false) }
+    ) {
         composable(AppRoute.BOARDING) { BoardingScreen() }
         composable(AppRoute.HOME) { HomeScreen(navController = navController) }
         composable(AppRoute.SETTINGS) { KeyboardSettingsScreen(onBack = goBack) }

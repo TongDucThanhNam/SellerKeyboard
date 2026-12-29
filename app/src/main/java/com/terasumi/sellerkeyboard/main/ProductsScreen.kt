@@ -1,6 +1,7 @@
 package com.terasumi.sellerkeyboard.main
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,10 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Sell
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +55,10 @@ private data class ProductForm(
 ) {
     private val image get() = ProductImageSourcePolicy.evaluate(imageUrl, mayShareImage)
     val imageIssue get() = image.issue
+
+    /** The whole amount, when it is written in another way: 350k is 350.000₫. */
+    val priceReading get() = VndPrice.parse(price)?.let(SellerCalculatorEngine::formatVnd)
+        ?.takeIf { it.trimEnd('₫', ' ') != price.trim() }
     val isPriceUnreadable get() = price.isNotBlank() && VndPrice.parse(price) == null
 
     fun toProduct(nowMillis: Long): ProductReply? {
@@ -81,7 +86,7 @@ private data class ProductForm(
             id = product.id,
             isNew = false,
             name = product.name,
-            price = product.price?.toBigInteger()?.toString().orEmpty(),
+            price = product.price?.let(SellerCalculatorEngine::formatVnd)?.removeSuffix("₫")?.trim().orEmpty(),
             description = product.description,
             url = product.productUrl.orEmpty(),
             imageUrl = product.imageUrl.orEmpty(),
@@ -101,7 +106,6 @@ fun ProductsScreen(onBack: () -> Unit) {
     var form by remember { mutableStateOf<ProductForm?>(null) }
     var deleting by remember { mutableStateOf<ProductReply?>(null) }
 
-    BackHandler(enabled = form != null) { form = null }
     deleting?.let { product ->
         ConfirmDialog(
             title = stringResource(R.string.product_delete_title),
@@ -115,43 +119,38 @@ fun ProductsScreen(onBack: () -> Unit) {
         )
     }
 
-    val editing = form
-    AppScreen(
-        title = stringResource(
-            when {
-                editing == null -> R.string.products
-                editing.isNew -> R.string.product_add
-                else -> R.string.product_edit
-            }
-        ),
-        onBack = { if (form != null) form = null else onBack() },
-        floatingActionButton = {
-            if (editing == null) {
-                AddButton(
-                label = stringResource(R.string.product_add),
-                onClick = { form = ProductForm.empty() }
-                )
-            }
-        }
-    ) {
-        when {
-            editing != null -> productForm(
-                form = editing,
-                onChange = { form = it },
+    val listState = rememberLazyListState()
+    FormSwitch(form) { editing ->
+        if (editing != null) {
+            ProductFormScreen(
+                original = editing,
+                onLeave = { form = null },
                 onSave = { product ->
                     store.save(product)
                     products = store.list()
                     form = null
                 }
             )
-            products.isEmpty() -> item {
-                EmptyState(
-                    icon = Icons.Outlined.Sell,
-                    title = stringResource(R.string.product_empty_title),
-                    message = stringResource(R.string.product_empty_message)
-                )
+            return@FormSwitch
+        }
+        AppScreen(
+            title = stringResource(R.string.products),
+            onBack = onBack,
+            listState = listState,
+            floatingActionButton = {
+                AddButton(label = stringResource(R.string.product_add), onClick = { form = ProductForm.empty() })
             }
-            else -> items(products, key = ProductReply::id) { product ->
+        ) {
+            if (products.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = Icons.Outlined.Sell,
+                        title = stringResource(R.string.product_empty_title),
+                        message = stringResource(R.string.product_empty_message)
+                    )
+                }
+            }
+            items(products, key = ProductReply::id) { product ->
                 ProductRow(
                     product = product,
                     onEdit = { form = ProductForm.of(product) },
@@ -160,6 +159,22 @@ fun ProductsScreen(onBack: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun ProductFormScreen(original: ProductForm, onLeave: () -> Unit, onSave: (ProductReply) -> Unit) {
+    var form by remember { mutableStateOf(original) }
+    val leave = rememberFormExit(hasChanges = form != original, onLeave = onLeave)
+    BackHandler(onBack = leave)
+    AppScreen(
+        title = stringResource(if (original.isNew) R.string.product_add else R.string.product_edit),
+        onBack = leave,
+        actions = {
+            SaveAction(isEnabled = form.toProduct(0) != null) {
+                form.toProduct(System.currentTimeMillis())?.let(onSave)
+            }
+        }
+    ) { productForm(form, onChange = { form = it }) }
 }
 
 @Composable
@@ -201,47 +216,52 @@ private fun ProductRow(product: ProductReply, onEdit: () -> Unit, onDelete: () -
     }
 }
 
-private fun LazyListScope.productForm(
-    form: ProductForm,
-    onChange: (ProductForm) -> Unit,
-    onSave: (ProductReply) -> Unit
-) {
+private fun LazyListScope.productForm(form: ProductForm, onChange: (ProductForm) -> Unit) {
     item("details") {
         Group {
-            GroupContent {
-                FormField(stringResource(R.string.product_name), form.name, { onChange(form.copy(name = it)) })
-                FormField(
-                    label = stringResource(R.string.product_price),
-                    value = form.price,
-                    onChange = { onChange(form.copy(price = it)) },
-                    placeholder = "350.000",
-                    help = VndPrice.parse(form.price)?.let(SellerCalculatorEngine::formatVnd),
-                    error = if (form.isPriceUnreadable) stringResource(R.string.product_price_error) else null
-                )
-                FormField(
-                    label = stringResource(R.string.product_description),
-                    value = form.description,
-                    onChange = { onChange(form.copy(description = it)) },
-                    minLines = 2
-                )
-                FormField(stringResource(R.string.product_url), form.url, { onChange(form.copy(url = it)) })
-            }
+            FormField(
+                label = stringResource(R.string.product_name),
+                value = form.name,
+                onChange = { onChange(form.copy(name = it)) },
+                textStyle = MaterialTheme.typography.titleLarge
+            )
+            FieldDivider()
+            FormField(
+                label = stringResource(R.string.product_price),
+                value = form.price,
+                onChange = { onChange(form.copy(price = it)) },
+                placeholder = "350.000",
+                help = form.priceReading,
+                error = if (form.isPriceUnreadable) stringResource(R.string.product_price_error) else null
+            )
+            FieldDivider()
+            FormField(
+                label = stringResource(R.string.product_description),
+                value = form.description,
+                onChange = { onChange(form.copy(description = it)) },
+                minLines = 3
+            )
         }
     }
-    item("image") {
-        Group(title = stringResource(R.string.product_image)) {
-            GroupContent {
-                FormField(
-                    label = stringResource(R.string.product_image_url),
-                    value = form.imageUrl,
-                    onChange = {
-                        onChange(form.copy(imageUrl = it, mayShareImage = form.mayShareImage && it.isNotBlank()))
-                    },
-                    placeholder = "https://",
-                    error = form.imageIssue?.let { imageError(it) }
-                )
-            }
-            if (form.imageUrl.isNotBlank()) {
+    item("links") {
+        Group {
+            FormField(
+                label = stringResource(R.string.product_url),
+                value = form.url,
+                onChange = { onChange(form.copy(url = it)) },
+                placeholder = "https://"
+            )
+            FieldDivider()
+            FormField(
+                label = stringResource(R.string.product_image_url),
+                value = form.imageUrl,
+                onChange = {
+                    onChange(form.copy(imageUrl = it, mayShareImage = form.mayShareImage && it.isNotBlank()))
+                },
+                placeholder = "https://",
+                error = form.imageIssue?.let { imageError(it) }
+            )
+            AnimatedVisibility(form.imageUrl.isNotBlank()) {
                 SwitchRow(
                     title = stringResource(R.string.product_image_rights),
                     isOn = form.mayShareImage,
@@ -251,31 +271,28 @@ private fun LazyListScope.productForm(
         }
     }
     item("promotion") {
-        Group(title = stringResource(R.string.product_promotion)) {
-            GroupContent {
-                FormField(
-                    stringResource(R.string.product_promotion_code),
-                    form.promotionCode,
-                    { onChange(form.copy(promotionCode = it)) }
-                )
-                if (form.promotionCode.isNotBlank()) {
+        Group {
+            FormField(
+                label = stringResource(R.string.product_promotion_code),
+                value = form.promotionCode,
+                onChange = { onChange(form.copy(promotionCode = it)) }
+            )
+            AnimatedVisibility(form.promotionCode.isNotBlank()) {
+                Column {
+                    FieldDivider()
                     FormField(
-                        stringResource(R.string.product_promotion_validity),
-                        form.promotionValidity,
-                        { onChange(form.copy(promotionValidity = it)) }
+                        label = stringResource(R.string.product_promotion_validity),
+                        value = form.promotionValidity,
+                        onChange = { onChange(form.copy(promotionValidity = it)) }
                     )
+                    FieldDivider()
                     FormField(
-                        stringResource(R.string.product_promotion_terms),
-                        form.promotionTerms,
-                        { onChange(form.copy(promotionTerms = it)) }
+                        label = stringResource(R.string.product_promotion_terms),
+                        value = form.promotionTerms,
+                        onChange = { onChange(form.copy(promotionTerms = it)) }
                     )
                 }
             }
-        }
-    }
-    item("save") {
-        SaveButton(isEnabled = form.toProduct(0) != null) {
-            form.toProduct(System.currentTimeMillis())?.let(onSave)
         }
     }
 }
@@ -288,13 +305,4 @@ private fun imageError(issue: ProductImageSourceIssue): String? = when (issue) {
         stringResource(R.string.product_image_error_credentials)
     // The switch below the field asks for this.
     ProductImageSourceIssue.AUTHORIZATION_REQUIRED -> null
-}
-
-@Composable
-internal fun SaveButton(isEnabled: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        enabled = isEnabled,
-        modifier = Modifier.fillMaxWidth()
-    ) { Text(stringResource(R.string.save), Modifier.padding(vertical = 6.dp)) }
 }

@@ -375,14 +375,14 @@ private fun TryKeyboard() {
     val isSelected = remember(hasFocus) { isSelectedKeyboard(context) }
     var text by rememberSaveable { mutableStateOf("") }
     Group {
-        GroupContent {
-            FormField(
-                label = stringResource(R.string.home_try),
-                value = text,
-                onChange = { text = it },
-                help = stringResource(if (isSelected) R.string.home_try_telex else R.string.home_other_keyboard)
-            )
-            if (!isSelected) {
+        FormField(
+            label = stringResource(R.string.home_try),
+            value = text,
+            onChange = { text = it },
+            help = stringResource(if (isSelected) R.string.home_try_telex else R.string.home_other_keyboard)
+        )
+        if (!isSelected) {
+            GroupContent {
                 Button(
                     onClick = { context.getSystemService(InputMethodManager::class.java)?.showInputMethodPicker() },
                     modifier = Modifier.fillMaxWidth()
@@ -434,7 +434,10 @@ fun SnippetCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = snippet.content.ifBlank { stringResource(R.string.snippet_content_empty) },
+                        text = highlightBlanks(
+                            snippet.content.ifBlank { stringResource(R.string.snippet_content_empty) },
+                            MaterialTheme.colorScheme.primary
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,

@@ -4,7 +4,9 @@ import SnippetsDao
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsMatcher.Companion.keyIsDefined
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -19,8 +21,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.text.TextRange
 import com.terasumi.sellerkeyboard.MainScreen
 import com.terasumi.sellerkeyboard.R
 import com.terasumi.sellerkeyboard.database.DatabaseHelper
@@ -187,7 +191,9 @@ class AppScreensTest {
         rule.onNodeWithContentDescription(moveUp).performClick()
         assertEquals(listOf("products", "replies"), KeyboardSettingsRepository(context).toolbarOrder.take(2))
         rule.onNodeWithContentDescription(products).performClick()
-        assertFalse("products" in KeyboardSettingsRepository(context).toolbarOrder)
+        val order = KeyboardSettingsRepository(context).toolbarOrder
+        assertFalse("products" in order)
+        assertTrue("settings" in order)
     }
 
     @Test
@@ -197,11 +203,9 @@ class AppScreensTest {
         rule.onNodeWithText(string(R.string.product_name)).performTextInput("Áo thun")
         rule.onNodeWithText(string(R.string.product_price)).performTextInput("350.00")
         rule.onNodeWithText(string(R.string.product_price_error)).assertIsDisplayed()
-        scrollTo(hasText(string(R.string.save)))
         rule.onNodeWithText(string(R.string.save)).assertIsNotEnabled()
-        scrollTo(hasText(string(R.string.product_price)))
         rule.onNodeWithText(string(R.string.product_price)).performTextInput("0")
-        tap(R.string.save)
+        save()
 
         waitFor("350.000₫")
         val product = SharedPreferencesProductReplyStore(context).list().single()
@@ -215,7 +219,7 @@ class AppScreensTest {
         rule.onNodeWithText(string(R.string.profile_add)).performClick()
         rule.onNodeWithText("Zalo").performClick()
         tap(R.string.profile_private)
-        tap(R.string.save)
+        save()
 
         waitFor(string(R.string.profile_add))
         val store = SharedPreferencesAppProfileStore(context)
@@ -234,14 +238,14 @@ class AppScreensTest {
         rule.setContent { ReplyTemplatesScreen(onBack = {}) }
         waitFor(string(R.string.template_empty_title))
         rule.onNodeWithText(string(R.string.template_add)).performClick()
-        rule.onNodeWithText(string(R.string.template_title)).performTextInput("Báo ship")
-        rule.onNodeWithText(string(R.string.template_body)).performTextInput("Ship {{phi}} ạ")
+        rule.onNodeWithText(string(R.string.snippet_title)).performTextInput("Báo ship")
+        rule.onNodeWithText(string(R.string.snippet_content)).performTextInput("Ship {{phi}} ạ")
+        tap(R.string.template_more)
         scrollTo(hasText(string(R.string.template_tags)))
         // The comma and the space after it stay while typing.
         rule.onNodeWithText(string(R.string.template_tags)).performTextInput("ship, ")
         rule.onNodeWithText("ship, ").performTextInput("giao hàng")
-        scrollTo(hasText(string(R.string.save)))
-        rule.onNodeWithText(string(R.string.save)).assertIsEnabled().performClick()
+        save()
 
         // The title is in the form as well, so only the list's own heading shows that it was saved.
         waitFor(string(R.string.templates_title))
@@ -250,6 +254,62 @@ class AppScreensTest {
         assertEquals("Ship {{phi}} ạ", saved.body)
         assertEquals(setOf("ship", "giao hàng"), saved.tags.toSet())
     }
+
+    @Test
+    fun blank_isPutWhereTheCursorIs() {
+        open()
+        rule.onNodeWithText(string(R.string.add_snippet)).performClick()
+        rule.onNodeWithText(string(R.string.snippet_title)).performTextInput("Báo giá")
+        rule.onNodeWithText(string(R.string.snippet_content)).performTextInput("Dạ  ạ")
+        rule.onNodeWithText("Dạ  ạ").performTextInputSelection(TextRange(3))
+        rule.onNodeWithText(string(R.string.blank_price)).performClick()
+        rule.onNodeWithText("Dạ {{${string(R.string.blank_price)}}} ạ").performTextInput(" nhé")
+        save()
+        waitForHome()
+        assertEquals(
+            "Dạ {{${string(R.string.blank_price)}}} nhé ạ",
+            fetchDataFromSQLite(context).single().content
+        )
+    }
+
+    @Test
+    fun leavingAForm_asksOnlyWhenSomethingWouldBeLost() {
+        rule.setContent { ProductsScreen(onBack = {}) }
+        val name = hasText(string(R.string.product_name))
+        fun openForm() = rule.onNodeWithText(string(R.string.product_add)).performClick()
+        fun goBack() = rule.onNodeWithContentDescription(string(R.string.back)).performClick()
+
+        openForm()
+        goBack()
+        rule.onNode(name).assertDoesNotExist()
+
+        openForm()
+        rule.onNode(name).performTextInput("Áo thun")
+        goBack()
+        rule.onNodeWithText(string(R.string.cancel)).performClick()
+        rule.onNodeWithText("Áo thun").assertIsDisplayed()
+        goBack()
+        rule.onNodeWithText(string(R.string.form_discard)).performClick()
+        rule.onNodeWithText("Áo thun").assertDoesNotExist()
+        rule.onNodeWithText(string(R.string.product_empty_title)).assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingBackTwice_staysInTheApp() {
+        open()
+        rule.onNodeWithContentDescription(string(R.string.tool_settings)).performClick()
+        waitFor(string(R.string.settings_typing))
+        rule.mainClock.autoAdvance = false
+        val back = rule.onNodeWithContentDescription(string(R.string.back))
+        back.performClick()
+        rule.mainClock.advanceTimeByFrame()
+        back.performClick()
+        rule.mainClock.autoAdvance = true
+        waitForHome()
+        rule.onNodeWithText(string(R.string.add_snippet)).assertIsDisplayed()
+    }
+
+    private fun save() = rule.onNodeWithText(string(R.string.save)).assertIsEnabled().performClick()
 
     private fun open() {
         rule.setContent { SellerKeyboardTheme { MainScreen(isSellerKeyboardEnabled = true) } }
@@ -275,7 +335,9 @@ class AppScreensTest {
     }
 
     private fun scrollTo(matcher: SemanticsMatcher) {
-        rule.onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
+        // A form has a row of blanks that scrolls sideways as well.
+        rule.onNode(hasScrollToNodeAction() and keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .performScrollToNode(matcher)
     }
 
     private fun waitFor(text: String) = rule.waitUntil(5_000) {

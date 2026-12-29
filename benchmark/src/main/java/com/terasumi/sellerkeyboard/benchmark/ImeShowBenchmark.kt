@@ -246,6 +246,41 @@ class ImeShowBenchmark {
         }
     }
 
+    /** Frames of opening each panel and going back to the letters. */
+    @OptIn(ExperimentalMetricApi::class)
+    @Test
+    fun openingAndClosingPanelsTracksFrames() {
+        prepareSellerFeatureBenchmarkFixture()
+        benchmarkRule.measureRepeated(
+            packageName = SELLER_PACKAGE,
+            metrics = listOf(FrameTimingMetric()),
+            compilationMode = CompilationMode.Ignore(),
+            startupMode = StartupMode.WARM,
+            iterations = 5,
+            setupBlock = {
+                if (previousIme == null) {
+                    previousIme = device.executeShellCommand(
+                        "settings get secure default_input_method"
+                    ).trim()
+                }
+                selectImeOrThrow(SELLER_IME_COMPONENT)
+                pressHome()
+                device.executeShellCommand("am force-stop $TARGET_PACKAGE")
+                launchBenchmarkHostWithoutTargetFrameWait()
+                awaitSellerImeVisibility(visible = true, phase = "panel switching setup")
+            }
+        ) {
+            listOf("Calculator", "Snippet List", "Products", "Clipboard").forEach { panel ->
+                listOf(panel, "Keyboard").forEach { tool ->
+                    checkNotNull(
+                        device.wait(Until.findObject(By.pkg(SELLER_PACKAGE).desc(tool)), UI_OBJECT_TIMEOUT_MILLIS)
+                    ) { "Could not find the $tool toolbar action" }.click()
+                    device.waitForIdle()
+                }
+            }
+        }
+    }
+
     private fun prepareSellerFeatureBenchmarkFixture() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         if (previousIme == null) {

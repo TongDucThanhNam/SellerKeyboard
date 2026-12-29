@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
@@ -65,6 +66,22 @@ private data class TemplateForm(
     )
 
     private fun String.items() = split(',').map(String::trim).filter(String::isNotEmpty).distinct()
+
+    companion object {
+        fun empty(): TemplateForm {
+            val now = System.currentTimeMillis()
+            return TemplateForm(
+                SellerReplyTemplate(
+                    id = UUID.randomUUID().toString(),
+                    title = "",
+                    body = "",
+                    createdAtMillis = now,
+                    updatedAtMillis = now
+                ),
+                isNew = true
+            )
+        }
+    }
 }
 
 private enum class Removal { ARCHIVE, DELETE }
@@ -91,7 +108,6 @@ fun ReplyTemplatesScreen(onBack: () -> Unit) {
     LaunchedEffect(dao) {
         templates = withContext(Dispatchers.IO) { dao.listActive(limit = MAX_TEMPLATES) }
     }
-    BackHandler(enabled = form != null) { form = null }
 
     removing?.let { (template, removal) ->
         val isArchive = removal == Removal.ARCHIVE
@@ -107,54 +123,39 @@ fun ReplyTemplatesScreen(onBack: () -> Unit) {
         )
     }
 
-    val editing = form
-    AppScreen(
-        title = stringResource(
-            when {
-                editing == null -> R.string.templates_title
-                editing.isNew -> R.string.template_add
-                else -> R.string.template_edit
-            }
-        ),
-        onBack = { if (form != null) form = null else onBack() },
-        snackbarHostState = snackbar,
-        floatingActionButton = {
-            if (editing == null) {
-                AddButton(
-                    label = stringResource(R.string.template_add),
-                    onClick = {
-                        val now = System.currentTimeMillis()
-                        val blank = SellerReplyTemplate(
-                            id = UUID.randomUUID().toString(),
-                            title = "",
-                            body = "",
-                            createdAtMillis = now,
-                            updatedAtMillis = now
-                        )
-                        form = TemplateForm(blank, isNew = true)
-                    }
-                )
-            }
-        }
-    ) {
-        val loaded = templates
-        when {
-            editing != null -> templateForm(
-                form = editing,
-                onChange = { form = it },
-                onSave = {
-                    change({ dao.upsert(editing.toTemplate(System.currentTimeMillis())) }) { form = null }
+    val listState = rememberLazyListState()
+    FormSwitch(form) { editing ->
+        if (editing != null) {
+            TemplateFormScreen(
+                original = editing,
+                snackbar = snackbar,
+                onLeave = { form = null },
+                onSave = { changed ->
+                    change({ dao.upsert(changed.toTemplate(System.currentTimeMillis())) }) { form = null }
                 }
             )
-            loaded == null -> Unit
-            loaded.isEmpty() -> item {
-                EmptyState(
-                    icon = Icons.Outlined.QuestionAnswer,
-                    title = stringResource(R.string.template_empty_title),
-                    message = stringResource(R.string.template_empty_message)
-                )
+            return@FormSwitch
+        }
+        AppScreen(
+            title = stringResource(R.string.templates_title),
+            onBack = onBack,
+            snackbarHostState = snackbar,
+            listState = listState,
+            floatingActionButton = {
+                AddButton(label = stringResource(R.string.template_add), onClick = { form = TemplateForm.empty() })
             }
-            else -> items(loaded, key = SellerReplyTemplate::id) { template ->
+        ) {
+            val loaded = templates ?: return@AppScreen
+            if (loaded.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = Icons.Outlined.QuestionAnswer,
+                        title = stringResource(R.string.template_empty_title),
+                        message = stringResource(R.string.template_empty_message)
+                    )
+                }
+            }
+            items(loaded, key = SellerReplyTemplate::id) { template ->
                 val copyTitle = stringResource(R.string.template_copy_of, template.title)
                 TemplateRow(
                     template = template,
@@ -176,6 +177,24 @@ fun ReplyTemplatesScreen(onBack: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun TemplateFormScreen(
+    original: TemplateForm,
+    snackbar: SnackbarHostState,
+    onLeave: () -> Unit,
+    onSave: (TemplateForm) -> Unit
+) {
+    var form by remember { mutableStateOf(original) }
+    val leave = rememberFormExit(hasChanges = form != original, onLeave = onLeave)
+    BackHandler(onBack = leave)
+    AppScreen(
+        title = stringResource(if (original.isNew) R.string.template_add else R.string.template_edit),
+        onBack = leave,
+        snackbarHostState = snackbar,
+        actions = { SaveAction(isEnabled = form.isComplete, onClick = { onSave(form) }) }
+    ) { templateForm(form, onChange = { form = it }) }
 }
 
 @Composable
@@ -218,7 +237,7 @@ private fun TemplateRow(
                     )
                 }
                 Text(
-                    template.body,
+                    highlightBlanks(template.body, MaterialTheme.colorScheme.primary),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -257,70 +276,70 @@ private fun MenuItem(label: Int, onClick: () -> Unit) {
     DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = onClick)
 }
 
-private fun LazyListScope.templateForm(
-    form: TemplateForm,
-    onChange: (TemplateForm) -> Unit,
-    onSave: () -> Unit
-) {
+private fun LazyListScope.templateForm(form: TemplateForm, onChange: (TemplateForm) -> Unit) {
     val template = form.template
     fun change(updated: SellerReplyTemplate) = onChange(form.copy(template = updated))
 
     item("text") {
+        MessageEditor(
+            title = template.title,
+            onTitleChange = { change(template.copy(title = it)) },
+            body = template.body,
+            onBodyChange = { change(template.copy(body = it)) }
+        )
+    }
+    item("find") {
         Group {
-            GroupContent {
-                FormField(stringResource(R.string.template_title), template.title, {
-                    change(template.copy(title = it))
-                })
-                FormField(
-                    label = stringResource(R.string.template_body),
-                    value = template.body,
-                    onChange = { change(template.copy(body = it)) },
-                    help = stringResource(R.string.template_body_help),
-                    minLines = 4
-                )
-                FormField(
-                    label = stringResource(R.string.template_shortcut),
-                    value = template.shortcut.orEmpty(),
-                    onChange = { change(template.copy(shortcut = it.ifEmpty { null })) },
-                    placeholder = "/ship"
-                )
-            }
+            FormField(
+                label = stringResource(R.string.template_shortcut),
+                value = template.shortcut.orEmpty(),
+                onChange = { change(template.copy(shortcut = it.ifEmpty { null })) },
+                placeholder = "/ship",
+                help = stringResource(R.string.template_shortcut_help)
+            )
+            FieldDivider()
             SwitchRow(stringResource(R.string.template_favorite), template.favorite, {
                 change(template.copy(favorite = it))
             })
         }
     }
     item("more") {
-        Group(title = stringResource(R.string.template_more)) {
-            GroupContent {
-                FormField(stringResource(R.string.template_category), template.category, {
-                    change(template.copy(category = it))
-                })
-                FormField(
-                    label = stringResource(R.string.template_tags),
-                    value = form.tags,
-                    onChange = { onChange(form.copy(tags = it)) },
-                    help = stringResource(R.string.template_comma_help)
-                )
-                FormField(
-                    label = stringResource(R.string.template_media),
-                    value = form.media,
-                    onChange = { onChange(form.copy(media = it)) },
-                    help = stringResource(R.string.template_comma_help)
-                )
-                FormField(stringResource(R.string.pack_id), template.replyPackId.orEmpty(), {
-                    change(template.copy(replyPackId = it.ifEmpty { null }))
-                })
-                FormField(
-                    label = stringResource(R.string.template_profiles),
-                    value = form.profiles,
-                    onChange = { onChange(form.copy(profiles = it)) },
-                    help = stringResource(R.string.template_comma_help)
-                )
-            }
+        ExpandableGroup(
+            title = stringResource(R.string.template_more),
+            summary = stringResource(R.string.template_more_summary)
+        ) {
+            FormField(
+                label = stringResource(R.string.template_category),
+                value = template.category.takeIf { it != DEFAULT_CATEGORY }.orEmpty(),
+                onChange = { change(template.copy(category = it.ifEmpty { DEFAULT_CATEGORY })) }
+            )
+            FieldDivider()
+            FormField(
+                label = stringResource(R.string.template_tags),
+                value = form.tags,
+                onChange = { onChange(form.copy(tags = it)) },
+                help = stringResource(R.string.template_comma_help)
+            )
+            FieldDivider()
+            FormField(
+                label = stringResource(R.string.template_media),
+                value = form.media,
+                onChange = { onChange(form.copy(media = it)) },
+                help = stringResource(R.string.template_comma_help)
+            )
+            FieldDivider()
+            FormField(stringResource(R.string.pack_id), template.replyPackId.orEmpty(), {
+                change(template.copy(replyPackId = it.ifEmpty { null }))
+            })
+            FieldDivider()
+            FormField(
+                label = stringResource(R.string.template_profiles),
+                value = form.profiles,
+                onChange = { onChange(form.copy(profiles = it)) },
+                help = stringResource(R.string.template_comma_help)
+            )
         }
     }
-    item("save") { SaveButton(isEnabled = form.isComplete, onClick = onSave) }
 }
 
 private const val MAX_TEMPLATES = 500

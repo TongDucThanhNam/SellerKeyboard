@@ -55,8 +55,6 @@
     <string name="snippet_save_error">Could not save snippet</string>
     <string name="snippet_title_placeholder">Order confirmation</string>
     <string name="snippet_content_placeholder">Write the reply you want to send to customers.</string>
-    <string name="title_helper">Shown in the keyboard snippet list</string>
-    <string name="images_section_title">Images</string>
     <string name="snippet_image_unreadable">Some pictures could not be opened.</string>
     <plurals name="snippet_images_selected">
         <item quantity="one">%1$d image selected</item>
@@ -304,13 +302,11 @@
     <string name="product_price_error">Write a price such as 350.000, 350k or 1tr2.</string>
     <string name="product_description">Description</string>
     <string name="product_url">Product link</string>
-    <string name="product_image">Image</string>
     <string name="product_image_url">Image link</string>
     <string name="product_image_rights">I own this image or may share it</string>
     <string name="product_image_error_https">Use a complete link that starts with https://.</string>
     <string name="product_image_error_host">This link has no website name.</string>
     <string name="product_image_error_credentials">Remove the user name and password from the link.</string>
-    <string name="product_promotion">Promotion</string>
     <string name="product_promotion_code">Code</string>
     <string name="product_promotion_validity">Valid until</string>
     <string name="product_promotion_terms">Terms</string>
@@ -320,12 +316,9 @@
     <string name="template_edit">Edit reply</string>
     <string name="template_empty_title">No replies yet</string>
     <string name="template_empty_message">Write a reply once and insert it from the keyboard.</string>
-    <string name="template_title">Title</string>
-    <string name="template_body">Reply</string>
-    <string name="template_body_help">Write {{name}} where something has to be filled in.</string>
     <string name="template_shortcut">Shortcut</string>
     <string name="template_favorite">Favorite</string>
-    <string name="template_more">More</string>
+    <string name="template_more">More options</string>
     <string name="template_category">Group</string>
     <string name="template_tags">Tags</string>
     <string name="template_media">Image or file links</string>
@@ -346,7 +339,7 @@
     <string name="profile_empty_title">Same keyboard everywhere</string>
     <string name="profile_empty_message">Add an app to give it its own language, height and tools.</string>
     <string name="profile_package">App ID</string>
-    <string name="profile_package_help">Pick an app above, or type its ID, for example com.zing.zalo.</string>
+    <string name="profile_package_help">The package name, as in the address of its Play page.</string>
     <string name="profile_name">Name</string>
     <string name="profile_keyboard">Keyboard</string>
     <string name="profile_private">Private</string>
@@ -415,4 +408,16 @@
     <string name="blank_shipping_date">shipping date</string>
     <string name="snippet_title">Title</string>
     <string name="snippet_content">Message</string>
+
+    <!-- Forms -->
+    <string name="blank_insert">Add a blank to fill in when sending</string>
+    <string name="template_shortcut_help">Type it in a chat to bring up this reply.</string>
+    <string name="template_more_summary">Group, tags, media links, pack</string>
+    <string name="form_expanded">Expanded</string>
+    <string name="form_collapsed">Collapsed</string>
+    <string name="form_discard_title">Discard changes?</string>
+    <string name="form_discard_message">What you changed has not been saved.</string>
+    <string name="form_discard">Discard</string>
+    <string name="profile_app">App</string>
+    <string name="profile_other_app">Other</string>
 </resources>

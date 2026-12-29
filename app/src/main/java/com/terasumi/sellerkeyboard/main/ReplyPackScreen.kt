@@ -85,27 +85,31 @@ fun ReplyPackScreen(onBack: () -> Unit) {
             Group(title = stringResource(R.string.pack_export)) {
                 GroupContent {
                     Text(stringResource(R.string.pack_export_help), style = MaterialTheme.typography.bodyMedium)
-                    FormField(stringResource(R.string.pack_id), packId, { packId = it })
-                    if (packId.isNotBlank()) {
-                        FormField(stringResource(R.string.pack_name), packName, { packName = it })
-                    }
+                }
+                FormField(stringResource(R.string.pack_id), packId, { packId = it })
+                FieldDivider()
+                if (packId.isNotBlank()) {
+                    FormField(stringResource(R.string.pack_name), packName, { packName = it })
+                    FieldDivider()
+                }
+                GroupContent {
                     OutlinedButton(onClick = ::export) { Text(stringResource(R.string.pack_export_action)) }
                 }
             }
         }
         item("import") {
             Group(title = stringResource(R.string.pack_content)) {
+                FormField(
+                    label = stringResource(R.string.pack_payload),
+                    value = payload,
+                    onChange = {
+                        payload = it
+                        status = PackStatus.None
+                    },
+                    modifier = Modifier.heightIn(max = 240.dp),
+                    minLines = 4
+                )
                 GroupContent {
-                    FormField(
-                        label = stringResource(R.string.pack_payload),
-                        value = payload,
-                        onChange = {
-                            payload = it
-                            status = PackStatus.None
-                        },
-                        modifier = Modifier.heightIn(max = 240.dp),
-                        minLines = 4
-                    )
                     PackStatusText(status)
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                         val ready = status as? PackStatus.ReadyToImport

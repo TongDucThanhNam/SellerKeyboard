@@ -86,9 +86,19 @@ Protected tokens (email, URL, phone, money, SKU, order/tracking/discount IDs, pr
 
 ## Template and rich-content behavior
 
-A template can have blanks with any name, written as `{{tên khách}}`. The review surface shows the text with its open blanks highlighted, and its one button leads from blank to blank and then inserts. A tapped shortcut such as `/gia` goes straight to that surface, and the reply replaces the shortcut.
+A template can have blanks with any name, written as `{{tên khách}}`. The app inserts the usual ones from a row of chips. A blank is matched with copied text by what it means, so `{{giá}}`, `{{gia}}` and `{{price}}` are the same. The review surface shows the text with its open blanks highlighted, and its one button leads from blank to blank and then inserts. A tapped shortcut such as `/gia` goes straight to that surface, and the reply replaces the shortcut.
 
 A parameterized template is committed only after every required variable is resolved and the user confirms the review surface. The insert is atomic and opens an exact-suffix, session-scoped immediate-Backspace undo window; a changed suffix, cursor move, unrelated action, or session change closes it. Rich content is offered only when MIME negotiation succeeds; rejection or unsupported MIME falls back to reviewed product text and URL without losing data.
+
+## Moving between the letters and the panels
+
+A panel fades in over 130 ms while it rises by a fourteenth of its height, after the page before it has faded out in 60 ms. The keyboard keeps its height throughout, so the app behind it is not laid out again. Android's setting for animation speed applies, and the keyboard appears without a transition when it opens in another field.
+
+The letters stay composed underneath a panel. Going back to them takes keys from the first frame on, also while they still fade in. A key that is held when a panel covers it is let go. A page that fades out takes no touches.
+
+The first place of the toolbar holds the settings on the letters, and the way back to them on a panel. Every other tool keeps its place.
+
+The replies panel opens with the list it showed last, and reads it again in the background.
 
 ## Typing inside a panel
 

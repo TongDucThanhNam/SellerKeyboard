@@ -1,6 +1,7 @@
 package com.terasumi.sellerkeyboard.main
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,10 +12,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +51,21 @@ private data class ProfileForm(
     val originalPackage: String?
 ) {
     val isComplete get() = profile.name.isNotBlank() && '.' in packageName.trim().trim('.')
+
+    companion object {
+        fun empty() = ProfileForm(
+            profile = KeyboardProfile(
+                id = UUID.randomUUID().toString(),
+                name = "",
+                toolbarOrder = KeyboardPreferences.DEFAULT_TOOLBAR_ORDER,
+                numberRow = true,
+                themeOverride = KeyboardThemeMode.SYSTEM,
+                heightOverride = KeyboardHeightPreset.STANDARD
+            ),
+            packageName = "",
+            originalPackage = null
+        )
+    }
 }
 
 /** Keyboards that differ per app. No permission to list installed apps is asked for. */
@@ -66,7 +86,6 @@ fun AppProfilesScreen(onBack: () -> Unit) {
         if (store.bindings().none { it.profileId == binding.profileId }) store.deleteProfile(binding.profileId)
     }
 
-    BackHandler(enabled = form != null) { form = null }
     deleting?.let { (binding, profile) ->
         ConfirmDialog(
             title = stringResource(R.string.profile_delete_title),
@@ -80,56 +99,41 @@ fun AppProfilesScreen(onBack: () -> Unit) {
         )
     }
 
-    val editing = form
-    AppScreen(
-        title = stringResource(
-            when {
-                editing == null -> R.string.profiles_title
-                editing.originalPackage == null -> R.string.profile_add
-                else -> R.string.profile_edit
-            }
-        ),
-        onBack = { if (form != null) form = null else onBack() },
-        floatingActionButton = {
-            if (editing == null) {
-                AddButton(
-                label = stringResource(R.string.profile_add),
-                onClick = {
-                        val blank = KeyboardProfile(
-                            id = UUID.randomUUID().toString(),
-                            name = "",
-                            toolbarOrder = KeyboardPreferences.DEFAULT_TOOLBAR_ORDER,
-                            numberRow = true,
-                            themeOverride = KeyboardThemeMode.SYSTEM,
-                            heightOverride = KeyboardHeightPreset.STANDARD
-                        )
-                        form = ProfileForm(blank, packageName = "", originalPackage = null)
-                    }
-                )
-            }
-        }
-    ) {
-        when {
-            editing != null -> profileForm(
-                form = editing,
-                onChange = { form = it },
-                onSave = {
-                    val target = editing.packageName.trim()
-                    editing.originalPackage?.takeIf { it != target }?.let(store::removeBinding)
-                    store.saveProfile(editing.profile.copy(name = editing.profile.name.trim()))
-                    store.bind(target, editing.profile.id)
+    val listState = rememberLazyListState()
+    FormSwitch(form) { editing ->
+        if (editing != null) {
+            ProfileFormScreen(
+                original = editing,
+                onLeave = { form = null },
+                onSave = { changed ->
+                    val target = changed.packageName.trim()
+                    changed.originalPackage?.takeIf { it != target }?.let(store::removeBinding)
+                    store.saveProfile(changed.profile.copy(name = changed.profile.name.trim()))
+                    store.bind(target, changed.profile.id)
                     bound = load()
                     form = null
                 }
             )
-            bound.isEmpty() -> item {
-                EmptyState(
-                    icon = Icons.Outlined.Apps,
-                    title = stringResource(R.string.profile_empty_title),
-                    message = stringResource(R.string.profile_empty_message)
-                )
+            return@FormSwitch
+        }
+        AppScreen(
+            title = stringResource(R.string.profiles_title),
+            onBack = onBack,
+            listState = listState,
+            floatingActionButton = {
+                AddButton(label = stringResource(R.string.profile_add), onClick = { form = ProfileForm.empty() })
             }
-            else -> items(bound, key = { it.first.packageName }) { (binding, profile) ->
+        ) {
+            if (bound.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = Icons.Outlined.Apps,
+                        title = stringResource(R.string.profile_empty_title),
+                        message = stringResource(R.string.profile_empty_message)
+                    )
+                }
+            }
+            items(bound, key = { it.first.packageName }) { (binding, profile) ->
                 ProfileRow(
                     binding = binding,
                     profile = profile,
@@ -139,6 +143,18 @@ fun AppProfilesScreen(onBack: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun ProfileFormScreen(original: ProfileForm, onLeave: () -> Unit, onSave: (ProfileForm) -> Unit) {
+    var form by remember { mutableStateOf(original) }
+    val leave = rememberFormExit(hasChanges = form != original, onLeave = onLeave)
+    BackHandler(onBack = leave)
+    AppScreen(
+        title = stringResource(if (original.originalPackage == null) R.string.profile_add else R.string.profile_edit),
+        onBack = leave,
+        actions = { SaveAction(isEnabled = form.isComplete, onClick = { onSave(form) }) }
+    ) { profileForm(form, onChange = { form = it }) }
 }
 
 @Composable
@@ -171,47 +187,18 @@ private fun ProfileRow(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-private fun LazyListScope.profileForm(
-    form: ProfileForm,
-    onChange: (ProfileForm) -> Unit,
-    onSave: () -> Unit
-) {
+private fun LazyListScope.profileForm(form: ProfileForm, onChange: (ProfileForm) -> Unit) {
     val profile = form.profile
     fun change(updated: KeyboardProfile) = onChange(form.copy(profile = updated))
 
     item("app") {
-        Group {
-            GroupContent {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KNOWN_APPS.forEach { (name, packageName) ->
-                        FilterChip(
-                            selected = form.packageName == packageName,
-                            onClick = {
-                                val isUnnamed = profile.name.isBlank() || KNOWN_APPS.any { it.first == profile.name }
-                                onChange(
-                                    form.copy(
-                                        packageName = packageName,
-                                        profile = if (isUnnamed) profile.copy(name = name) else profile
-                                    )
-                                )
-                            },
-                            label = { Text(name) }
-                        )
-                    }
-                }
-                FormField(
-                    label = stringResource(R.string.profile_package),
-                    value = form.packageName,
-                    onChange = { onChange(form.copy(packageName = it)) },
-                    help = stringResource(R.string.profile_package_help)
-                )
-                FormField(
-                    label = stringResource(R.string.profile_name),
-                    value = profile.name,
-                    onChange = { change(profile.copy(name = it)) }
-                )
-            }
+        Group(title = stringResource(R.string.profile_app)) {
+            AppChoice(form, onChange)
+            FormField(
+                label = stringResource(R.string.profile_name),
+                value = profile.name,
+                onChange = { change(profile.copy(name = it)) }
+            )
         }
     }
     item("look") {
@@ -240,13 +227,12 @@ private fun LazyListScope.profileForm(
                 isOn = profile.isPrivate,
                 onChange = { change(profile.copy(isPrivate = it)) }
             )
-            GroupContent {
-                FormField(
-                    label = stringResource(R.string.profile_reply_pack),
-                    value = profile.preferredReplyPackId.orEmpty(),
-                    onChange = { change(profile.copy(preferredReplyPackId = it.trim().ifEmpty { null })) }
-                )
-            }
+            FieldDivider()
+            FormField(
+                label = stringResource(R.string.profile_reply_pack),
+                value = profile.preferredReplyPackId.orEmpty(),
+                onChange = { change(profile.copy(preferredReplyPackId = it.trim().ifEmpty { null })) }
+            )
         }
     }
     item("tools") {
@@ -256,7 +242,66 @@ private fun LazyListScope.profileForm(
             }
         }
     }
-    item("save") { SaveButton(isEnabled = form.isComplete, onClick = onSave) }
+}
+
+/** The usual chat apps by name. The package name only shows for any other. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AppChoice(form: ProfileForm, onChange: (ProfileForm) -> Unit) {
+    val profile = form.profile
+    val isKnown = KNOWN_APPS.any { it.second == form.packageName }
+    var isOther by rememberSaveable { mutableStateOf(form.packageName.isNotBlank() && !isKnown) }
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        KNOWN_APPS.forEach { (name, packageName) ->
+            ChoiceChip(name, isSelected = !isOther && form.packageName == packageName) {
+                isOther = false
+                val isUnnamed = profile.name.isBlank() || KNOWN_APPS.any { it.first == profile.name }
+                onChange(
+                    form.copy(
+                        packageName = packageName,
+                        profile = if (isUnnamed) profile.copy(name = name) else profile
+                    )
+                )
+            }
+        }
+        ChoiceChip(stringResource(R.string.profile_other_app), isSelected = isOther) {
+            isOther = true
+            if (isKnown) onChange(form.copy(packageName = ""))
+        }
+    }
+    AnimatedVisibility(isOther) {
+        Column {
+            FormField(
+                label = stringResource(R.string.profile_package),
+                value = form.packageName,
+                onChange = { onChange(form.copy(packageName = it)) },
+                placeholder = "com.zing.zalo",
+                help = stringResource(R.string.profile_package_help)
+            )
+            FieldDivider()
+        }
+    }
+}
+
+@Composable
+private fun ChoiceChip(label: String, isSelected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    FilterChip(
+        selected = isSelected,
+        onClick = onClick,
+        label = { Text(label) },
+        shape = CircleShape,
+        border = null,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = colors.surfaceContainerHighest,
+            labelColor = colors.onSurface,
+            selectedContainerColor = colors.primary,
+            selectedLabelColor = colors.onPrimary
+        )
+    )
 }
 
 private val KNOWN_APPS = listOf(

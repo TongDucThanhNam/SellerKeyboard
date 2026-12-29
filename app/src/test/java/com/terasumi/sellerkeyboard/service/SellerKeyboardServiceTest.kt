@@ -2,6 +2,7 @@ package com.terasumi.sellerkeyboard.service
 
 import android.content.Context
 import android.text.InputType
+import android.view.View
 import android.view.inputmethod.EditorInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
+import com.terasumi.sellerkeyboard.R
 import com.terasumi.sellerkeyboard.database.DatabaseHelper
 import com.terasumi.sellerkeyboard.database.SellerReplyTemplateDao
 import com.terasumi.sellerkeyboard.ime.ActiveImeSurface
@@ -249,6 +251,97 @@ class SellerKeyboardServiceTest {
         rule.onAllNodes(hasContentDescription("1")).assertCountEquals(0)
         ime.type("tooi")
         assertEquals("tôi", ime.text)
+    }
+
+    @Test
+    fun theFirstKeyAfterAPanel_isTypedWhileTheLettersStillAppear() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
+        ime.open(ActiveImeSurface.CALCULATOR)
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { ime.service.updateActiveSurface(ActiveImeSurface.KEYBOARD) }
+        advanceFrames()
+        // The panel is still there, so the letters have only begun to appear.
+        rule.onAllNodes(hasContentDescription("Insert result")).assertCountEquals(1)
+        ime.tap("a")
+        rule.mainClock.autoAdvance = true
+        assertEquals("a", ime.text)
+    }
+
+    @Test
+    fun theFirstKeyOnAPanel_doesNotReachTheLettersBelow() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { ime.service.updateActiveSurface(ActiveImeSurface.CALCULATOR) }
+        advanceFrames()
+        ime.tap("7")
+        advanceFrames()
+        ime.tap("Insert result")
+        rule.mainClock.autoAdvance = true
+        assertEquals("7", ime.text)
+    }
+
+    @Test
+    fun deletingEnds_whenAPanelCoversTheKeyUnderTheFinger() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
+        ime.type("abcdefgh")
+        ime.touch(hasContentDescription("Delete")) { down(center) }
+        ime.open(ActiveImeSurface.REPLIES)
+        rule.mainClock.advanceTimeBy(2_000)
+        assertEquals("abcdefgh", ime.text)
+    }
+
+    @Test
+    fun changingPanels_neverChangesTheHeightOfTheKeyboard() {
+        val ime = ImeHarness(rule)
+        val height = ime.editor.height
+        rule.mainClock.autoAdvance = false
+        panels.flatMap { listOf(it, ActiveImeSurface.KEYBOARD) }.forEach { surface ->
+            rule.runOnUiThread { ime.service.updateActiveSurface(surface) }
+            repeat(16) { frame ->
+                rule.mainClock.advanceTimeByFrame()
+                rule.runOnUiThread { ime.editor.rootView.run { measureAgain() } }
+                assertEquals("$surface, frame $frame", height, ime.editor.height)
+            }
+        }
+        rule.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun tools_stayWhereTheyAreWhenAPanelOpens() {
+        val ime = ImeHarness(rule)
+        val tools = listOf(R.string.snippet_list, R.string.products, R.string.calculator, R.string.emoji)
+            .map { ime.service.getString(it) }
+        fun places() = tools.map { tool ->
+            rule.onAllNodes(hasContentDescription(tool)).fetchSemanticsNodes()
+                .minBy { it.boundsInRoot.top }.boundsInRoot.center
+        }
+        val onLetters = places()
+        ime.open(ActiveImeSurface.CALCULATOR)
+        assertEquals(onLetters, places())
+    }
+
+    /** Enough to compose what has changed, and less than any animation takes. */
+    private fun advanceFrames() = repeat(3) {
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+    }
+
+    private val panels = listOf(
+        ActiveImeSurface.REPLIES,
+        ActiveImeSurface.CALCULATOR,
+        ActiveImeSurface.EMOJI,
+        ActiveImeSurface.TRANSLATE,
+        ActiveImeSurface.PRODUCTS,
+        ActiveImeSurface.CLIPBOARD
+    )
+
+    /** What the next frame of the window would do. */
+    private fun View.measureAgain() {
+        measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+        )
+        layout(left, top, right, bottom)
     }
 
     private fun ImeHarness.open(surface: ActiveImeSurface) {

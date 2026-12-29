@@ -50,8 +50,6 @@
     <string name="snippet_save_error">Không thể lưu mẫu trả lời</string>
     <string name="snippet_title_placeholder">Xác nhận đơn hàng</string>
     <string name="snippet_content_placeholder">Nhập nội dung phản hồi bạn muốn gửi cho khách.</string>
-    <string name="title_helper">Hiển thị trong danh sách mẫu trả lời trên bàn phím</string>
-    <string name="images_section_title">Hình ảnh</string>
     <string name="snippet_image_unreadable">Không mở được một số ảnh.</string>
     <plurals name="snippet_images_selected">
         <item quantity="other">Đã chọn %1$d ảnh</item>
@@ -298,13 +296,11 @@
     <string name="product_price_error">Nhập giá như 350.000, 350k hoặc 1tr2.</string>
     <string name="product_description">Mô tả</string>
     <string name="product_url">Liên kết sản phẩm</string>
-    <string name="product_image">Hình ảnh</string>
     <string name="product_image_url">Liên kết ảnh</string>
     <string name="product_image_rights">Tôi sở hữu hoặc được phép chia sẻ ảnh này</string>
     <string name="product_image_error_https">Dùng liên kết đầy đủ, bắt đầu bằng https://.</string>
     <string name="product_image_error_host">Liên kết này thiếu tên trang web.</string>
     <string name="product_image_error_credentials">Bỏ tên đăng nhập và mật khẩu khỏi liên kết.</string>
-    <string name="product_promotion">Khuyến mãi</string>
     <string name="product_promotion_code">Mã giảm giá</string>
     <string name="product_promotion_validity">Thời hạn</string>
     <string name="product_promotion_terms">Điều kiện</string>
@@ -314,12 +310,9 @@
     <string name="template_edit">Sửa câu trả lời</string>
     <string name="template_empty_title">Chưa có câu trả lời</string>
     <string name="template_empty_message">Viết câu trả lời một lần rồi chèn lại từ bàn phím.</string>
-    <string name="template_title">Tiêu đề</string>
-    <string name="template_body">Nội dung</string>
-    <string name="template_body_help">Viết {{ten}} ở chỗ cần điền khi gửi.</string>
     <string name="template_shortcut">Lệnh tắt</string>
     <string name="template_favorite">Yêu thích</string>
-    <string name="template_more">Khác</string>
+    <string name="template_more">Tuỳ chọn khác</string>
     <string name="template_category">Nhóm</string>
     <string name="template_tags">Thẻ</string>
     <string name="template_media">Liên kết ảnh hoặc tệp</string>
@@ -340,7 +333,7 @@
     <string name="profile_empty_title">Mọi ứng dụng dùng chung bàn phím</string>
     <string name="profile_empty_message">Thêm ứng dụng để đặt riêng ngôn ngữ, chiều cao và công cụ.</string>
     <string name="profile_package">Mã ứng dụng</string>
-    <string name="profile_package_help">Chọn ở trên hoặc nhập mã, ví dụ com.zing.zalo.</string>
+    <string name="profile_package_help">Tên gói của ứng dụng, xem được trên trang Play của nó.</string>
     <string name="profile_name">Tên</string>
     <string name="profile_keyboard">Bàn phím</string>
     <string name="profile_private">Riêng tư</string>
@@ -404,4 +397,16 @@
     <string name="blank_shipping_date">ngày giao</string>
     <string name="snippet_title">Tiêu đề</string>
     <string name="snippet_content">Nội dung</string>
+
+    <!-- Forms -->
+    <string name="blank_insert">Chèn chỗ trống để điền khi gửi</string>
+    <string name="template_shortcut_help">Gõ lệnh này khi chat để gọi câu trả lời.</string>
+    <string name="template_more_summary">Nhóm, thẻ, liên kết ảnh, gói</string>
+    <string name="form_expanded">Đang mở</string>
+    <string name="form_collapsed">Đang thu gọn</string>
+    <string name="form_discard_title">Bỏ thay đổi?</string>
+    <string name="form_discard_message">Những gì bạn vừa sửa chưa được lưu.</string>
+    <string name="form_discard">Bỏ thay đổi</string>
+    <string name="profile_app">Ứng dụng</string>
+    <string name="profile_other_app">Khác</string>
 </resources>

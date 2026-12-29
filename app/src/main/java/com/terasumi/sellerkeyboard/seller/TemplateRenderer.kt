@@ -26,6 +26,9 @@ object TemplateRenderer {
         if (end < template.length) add(TemplatePart.Text(template.substring(end)))
     }
 
+    /** Where the blanks are, with their braces. */
+    fun blankRanges(template: String): List<IntRange> = placeholder.findAll(template).map { it.range }.toList()
+
     /** The names of the blanks, in the order in which they are read. */
     fun variables(template: String): Set<String> =
         parts(template).filterIsInstance<TemplatePart.Blank>().mapTo(linkedSetOf()) { it.name }

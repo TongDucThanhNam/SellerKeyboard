@@ -16,4 +16,15 @@ class TemplateVariableMapperTest {
         assertEquals("product_url", TemplateVariableMapper.suggestedVariable(entity(ClipboardEntityType.PRODUCT_LINK)))
         assertNull(TemplateVariableMapper.suggestedVariable(entity(ClipboardEntityType.PHONE)))
     }
+
+    @Test
+    fun blanks_areUnderstoodInEitherLanguage() {
+        listOf("price", "giá", "gia", "Giá").forEach {
+            assertEquals(it, "price", TemplateVariableMapper.variableOf(it))
+        }
+        assertEquals("order_id", TemplateVariableMapper.variableOf("mã đơn"))
+        assertEquals("tracking_code", TemplateVariableMapper.variableOf("tracking_code"))
+        assertEquals("tracking_code", TemplateVariableMapper.variableOf("mã vận đơn"))
+        assertNull(TemplateVariableMapper.variableOf("màu"))
+    }
 }

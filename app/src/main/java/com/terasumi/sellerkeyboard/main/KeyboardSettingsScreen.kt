@@ -77,12 +77,9 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
 
     AppScreen(title = stringResource(R.string.tool_settings), onBack = onBack) {
         item("sample") {
-            FormField(
-                label = stringResource(R.string.settings_try),
-                value = sample,
-                onChange = { sample = it },
-                modifier = Modifier.widthIn(max = CONTENT_WIDTH)
-            )
+            Group {
+                FormField(label = stringResource(R.string.settings_try), value = sample, onChange = { sample = it })
+            }
         }
         item("typing") { TypingSettings(preferences, ::change) }
         item("look") { LookSettings(preferences, ::change) }
@@ -258,27 +255,28 @@ private fun SuggestionSettings(preferences: KeyboardPreferences, onChange: (Keyb
             isOn = preferences.learningEnabled,
             onChange = { onChange(preferences.copy(learningEnabled = it)) }
         )
-        GroupContent {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FormField(
-                    label = stringResource(R.string.settings_words_add),
-                    value = newWord,
-                    onChange = { newWord = it },
-                    modifier = Modifier.weight(1f)
-                )
-                FilledTonalButton(
-                    enabled = newWord.isNotBlank(),
-                    onClick = {
-                        if (dictionary.add(newWord)) words = dictionary.words()
-                        newWord = ""
-                    }
-                ) { Text(stringResource(R.string.add)) }
-            }
-            if (words.isNotEmpty()) {
+        FieldDivider()
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(end = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FormField(
+                label = stringResource(R.string.settings_words_add),
+                value = newWord,
+                onChange = { newWord = it },
+                modifier = Modifier.weight(1f)
+            )
+            FilledTonalButton(
+                enabled = newWord.isNotBlank(),
+                onClick = {
+                    if (dictionary.add(newWord)) words = dictionary.words()
+                    newWord = ""
+                }
+            ) { Text(stringResource(R.string.add)) }
+        }
+        if (words.isNotEmpty()) {
+            GroupContent {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     words.sorted().forEach { word ->
                         val removeLabel = stringResource(R.string.settings_words_remove, word)
@@ -307,26 +305,31 @@ private fun SuggestionSettings(preferences: KeyboardPreferences, onChange: (Keyb
 /** The tools of the keyboard toolbar: which ones are shown, and in which order. */
 @Composable
 internal fun ToolbarOrder(order: List<String>, onChange: (List<String>) -> Unit) {
-    val hidden = KeyboardPreferences.DEFAULT_TOOLBAR_ORDER - order.toSet()
-    (order + hidden).forEach { tool ->
-        val index = order.indexOf(tool)
+    // The settings have a place of their own at the start of the toolbar.
+    val tools = order - SETTINGS_TOOL
+    val hidden = KeyboardPreferences.DEFAULT_TOOLBAR_ORDER - order.toSet() - SETTINGS_TOOL
+    (tools + hidden + SETTINGS_TOOL).forEach { tool ->
+        val isMovable = tool != SETTINGS_TOOL && tool in order
+        val index = tools.indexOf(tool)
         val label = toolLabel(tool)
-        fun moveTo(target: Int) = onChange(order.toMutableList().apply { add(target, removeAt(index)) })
+        fun moveTo(target: Int) = onChange(
+            tools.toMutableList().apply { add(target, removeAt(index)) } + (order - tools.toSet())
+        )
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            if (index >= 0) {
+            if (isMovable) {
                 IconButton(enabled = index > 0, onClick = { moveTo(index - 1) }) {
                     Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.settings_move_up, label))
                 }
-                IconButton(enabled = index < order.lastIndex, onClick = { moveTo(index + 1) }) {
+                IconButton(enabled = index < tools.lastIndex, onClick = { moveTo(index + 1) }) {
                     Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.settings_move_down, label))
                 }
             }
             Switch(
-                checked = index >= 0,
+                checked = tool in order,
                 onCheckedChange = { onChange(if (it) order + tool else order - tool) },
                 modifier = Modifier.semantics { contentDescription = label }
             )
@@ -370,3 +373,5 @@ internal fun heightChoices() = listOf(
 
 /** 0 keeps the history until it is full. */
 private val CLIPBOARD_DAYS = listOf(1, 7, 30, 0)
+
+private const val SETTINGS_TOOL = "settings"

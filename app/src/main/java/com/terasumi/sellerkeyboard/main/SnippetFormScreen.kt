@@ -4,18 +4,20 @@ import SnippetsDao
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,6 +36,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +45,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +70,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+private data class SnippetText(
+    val title: String = "",
+    val content: String = "",
+    val pictures: List<String> = emptyList()
+) {
+    companion object {
+        val Saver = listSaver<SnippetText, String>(
+            save = { listOf(it.title, it.content) + it.pictures },
+            restore = { SnippetText(it[0], it[1], it.drop(2)) }
+        )
+    }
+}
+
 /** Writes a new snippet, or changes the one with [snippetId]. */
 @Composable
 internal fun SnippetFormScreen(snippetId: Int?, onBack: () -> Unit) {
@@ -77,6 +94,8 @@ internal fun SnippetFormScreen(snippetId: Int?, onBack: () -> Unit) {
     /** Links to the pictures, in their order. */
     var pictures by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var isRead by rememberSaveable { mutableStateOf(snippetId == null) }
+    /** What the form began with, to know whether something would be lost. */
+    var saved by rememberSaveable(stateSaver = SnippetText.Saver) { mutableStateOf(SnippetText()) }
     var isSaving by remember { mutableStateOf(false) }
     val thumbnails = remember { mutableStateMapOf<String, Bitmap>() }
     var enlarged by remember { mutableStateOf<String?>(null) }
@@ -91,9 +110,14 @@ internal fun SnippetFormScreen(snippetId: Int?, onBack: () -> Unit) {
         val snippet = withContext(Dispatchers.IO) {
             DatabaseHelper(context).use { SnippetsDao(it).fetchSnippetById(snippetId) }
         }
-        title = snippet?.title.orEmpty()
-        content = snippet?.content.orEmpty()
-        pictures = snippet?.imageUrls.orEmpty().map(::pictureLink).distinct()
+        saved = SnippetText(
+            title = snippet?.title.orEmpty(),
+            content = snippet?.content.orEmpty(),
+            pictures = snippet?.imageUrls.orEmpty().map(::pictureLink).distinct()
+        )
+        title = saved.title
+        content = saved.content
+        pictures = saved.pictures
         isRead = true
     }
     LaunchedEffect(pictures) {
@@ -143,62 +167,60 @@ internal fun SnippetFormScreen(snippetId: Int?, onBack: () -> Unit) {
         }
     }
 
+    val hasChanges = title != saved.title || content != saved.content || pictures != saved.pictures
+    val leave = rememberFormExit(hasChanges = hasChanges && !isSaving, onLeave = onBack)
+    BackHandler(enabled = hasChanges && !isSaving, onBack = leave)
     AppScreen(
         title = stringResource(if (snippetId == null) R.string.add_snippet else R.string.edit_snippet),
-        onBack = onBack,
-        snackbarHostState = snackbar
-    ) {
-        item("text") {
-            Group {
-                GroupContent {
-                    FormField(
-                        label = stringResource(R.string.snippet_title),
-                        value = title,
-                        onChange = { title = limit(it, title, MAX_TITLE_LENGTH) },
-                        placeholder = stringResource(R.string.snippet_title_placeholder),
-                        help = stringResource(R.string.title_helper)
-                    )
-                    FormField(
-                        label = stringResource(R.string.snippet_content),
-                        value = content,
-                        onChange = { content = limit(it, content, MAX_CONTENT_LENGTH) },
-                        placeholder = stringResource(R.string.snippet_content_placeholder),
-                        help = "${content.length}/$MAX_CONTENT_LENGTH",
-                        minLines = 5
-                    )
-                }
-            }
-        }
-        item("pictures") {
-            Group(title = "${stringResource(R.string.images_section_title)} (${pictures.size}/$MAX_PICTURES)") {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp)
-                ) {
-                    items(pictures, key = { it }) { link ->
-                        PictureTile(thumbnails[link], onOpen = { enlarged = link }, onRemove = { remove(link) })
-                    }
-                    if (pictures.size < MAX_PICTURES) {
-                        item("add") { AddPictureTile { picker.launch(PickVisualMediaRequest(ImageOnly)) } }
-                    }
-                }
-            }
-        }
-        item("save") {
-            SaveButton(
+        onBack = leave,
+        snackbarHostState = snackbar,
+        actions = {
+            SaveAction(
                 isEnabled = isRead && !isSaving && title.isNotBlank() && content.isNotBlank(),
                 onClick = ::save
             )
+        }
+    ) {
+        item("text") {
+            MessageEditor(
+                title = title,
+                onTitleChange = { title = it.take(maxOf(MAX_TITLE_LENGTH, title.length)) },
+                body = content,
+                onBodyChange = { content = it },
+                maxBodyLength = MAX_CONTENT_LENGTH
+            ) {
+                AnimatedVisibility(pictures.isNotEmpty()) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp)
+                    ) {
+                        items(pictures, key = { it }) { link ->
+                            PictureTile(
+                                picture = thumbnails[link],
+                                onOpen = { enlarged = link },
+                                onRemove = { remove(link) },
+                                modifier = Modifier.animateItem()
+                            )
+                        }
+                    }
+                }
+                FieldDivider()
+                EditorFooter(
+                    pictureCount = pictures.size,
+                    length = content.length,
+                    onAddPictures = { picker.launch(PickVisualMediaRequest(ImageOnly)) }
+                )
+            }
         }
     }
     enlarged?.let { link -> PictureDialog(link, onDismiss = { enlarged = null }) }
 }
 
 @Composable
-private fun PictureTile(picture: Bitmap?, onOpen: () -> Unit, onRemove: () -> Unit) {
+private fun PictureTile(picture: Bitmap?, onOpen: () -> Unit, onRemove: () -> Unit, modifier: Modifier) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(TILE_SIZE)
             .clip(TILE_SHAPE)
             .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -232,22 +254,24 @@ private fun PictureTile(picture: Bitmap?, onOpen: () -> Unit, onRemove: () -> Un
 }
 
 @Composable
-private fun AddPictureTile(onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .size(TILE_SIZE)
-            .clip(TILE_SHAPE)
-            .background(colors.secondaryContainer)
-            .clickable(role = Role.Button, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+private fun EditorFooter(pictureCount: Int, length: Int, onAddPictures: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Outlined.AddPhotoAlternate, null, tint = colors.onSecondaryContainer)
+        TextButton(onClick = onAddPictures, enabled = pictureCount < MAX_PICTURES) {
+            Icon(Icons.Outlined.AddPhotoAlternate, null, Modifier.size(20.dp))
+            val label = stringResource(R.string.add_images)
+            Text(
+                text = if (pictureCount == 0) label else "$label ($pictureCount/$MAX_PICTURES)",
+                modifier = Modifier.padding(start = 8.dp)
+            )
+        }
+        Spacer(Modifier.weight(1f))
         Text(
-            text = stringResource(R.string.add_images),
-            color = colors.onSecondaryContainer,
-            style = MaterialTheme.typography.labelMedium
+            text = "$length/$MAX_CONTENT_LENGTH",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -307,9 +331,6 @@ private suspend fun loadPicture(context: Context, link: String, maxSide: Int): B
             .submit(maxSide, maxSide)
             .get()
     }
-
-/** Keeps a longer text from elsewhere, such as a restored backup, but does not let it grow. */
-private fun limit(text: String, previous: String, max: Int): String = text.take(maxOf(max, previous.length))
 
 /** Snippets keep plain paths. */
 private fun pictureLink(stored: String): String =

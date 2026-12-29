@@ -1,0 +1,7 @@
+# Compiled when the app is installed, so that the first taps after an update are not interpreted.
+# Everything that runs between a touch and a frame of the keyboard; the libraries bring their own.
+HSPLcom/terasumi/sellerkeyboard/service/**->**(**)**
+HSPLcom/terasumi/sellerkeyboard/keyboard/**->**(**)**
+HSPLcom/terasumi/sellerkeyboard/ime/**->**(**)**
+HSPLcom/terasumi/sellerkeyboard/vietnamese/**->**(**)**
+HSPLcom/terasumi/sellerkeyboard/suggestion/**->**(**)**

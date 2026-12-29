@@ -62,7 +62,9 @@ internal fun KeyboardContent(host: KeyboardHost) {
     var customerMessage by remember(host.session.id) { mutableStateOf<String?>(null) }
     // The reply whose typed shortcut was tapped, while it still has blanks.
     var replyToFill by remember(host.session.id) { mutableStateOf<ReplyToFill?>(null) }
-    val entry = remember { InImeEntryState() }
+    // One per page: the strip must not show the field of a panel that is on its way out.
+    val entry = remember(page) { InImeEntryState() }
+    val replyLibrary = rememberReplyLibrary()
 
     fun startVoice() {
         host.input.finishComposing()
@@ -133,16 +135,17 @@ internal fun KeyboardContent(host: KeyboardHost) {
                     }
                 )
             )
-            if (page == KeyboardPage.Keyboard) {
-                Keys(host, colors, isLandscape)
-            } else {
+            LettersOrPanel(
+                shown = ShownPage(page, host.session.id, entry, customerMessage, replyToFill),
+                letters = { isShown -> Keys(host, colors, isLandscape, isShown) }
+            ) { shown ->
                 val style = keyStyle(host.preferences, colors, isLandscape)
                 val hasNumberRow = host.preferences.numberRow && !isLandscape
-                val typing = remember(host, style, host.isVietnameseOn, hasNumberRow, entry) {
-                    InImeTyping(style, host.isVietnameseOn, hasNumberRow, host::playKeyFeedback, entry)
+                val typing = remember(host, style, host.isVietnameseOn, hasNumberRow, shown.entry) {
+                    InImeTyping(style, host.isVietnameseOn, hasNumberRow, host::playKeyFeedback, shown.entry)
                 }
                 CompositionLocalProvider(LocalInImeTyping provides typing) {
-                    Panel(host, colors, isLandscape, page, customerMessage, replyToFill, onStartVoice = ::startVoice)
+                    Panel(host, replyLibrary, colors, isLandscape, shown, onStartVoice = ::startVoice)
                 }
             }
         }
@@ -165,12 +168,7 @@ private fun Toolbar(
     val items = toolbarItemsForPrivacy(rememberToolbarItems(host.preferences.toolbarOrder), session.privacy)
     KeyboardToolbar(
         myColor = colors,
-        // On the letters, the first two would only repeat what the keys below already offer.
-        pageItems = if (page == KeyboardPage.Keyboard) {
-            items.filterNot { it.page == KeyboardPage.Keyboard || it.page == KeyboardPage.Emoji }
-        } else {
-            items
-        },
+        pageItems = items,
         currentPage = page,
         voiceCancelLabel = stringResource(R.string.voice_cancel),
         isLandscape = isLandscape,
@@ -197,7 +195,7 @@ private fun Toolbar(
 }
 
 @Composable
-private fun Keys(host: KeyboardHost, colors: KeyboardColors, isLandscape: Boolean) {
+private fun Keys(host: KeyboardHost, colors: KeyboardColors, isLandscape: Boolean, isShown: () -> Boolean) {
     val rows = remember(host) {
         derivedStateOf {
             KeyboardLayoutResolver.resolve(
@@ -230,7 +228,8 @@ private fun Keys(host: KeyboardHost, colors: KeyboardColors, isLandscape: Boolea
         isCapsLockOn = { host.runtime.shiftMode == ShiftMode.CAPS_LOCK },
         style = keyStyle(preferences, colors, isLandscape),
         spaceBar = spaceBarLabel(host.session, host.isVietnameseOn, stringResource(R.string.vietnamese_input)),
-        input = input
+        input = input,
+        isShown = isShown
     )
 }
 
@@ -264,27 +263,27 @@ internal fun spaceBarLabel(
 @Composable
 private fun Panel(
     host: KeyboardHost,
+    replyLibrary: ReplyLibrary,
     colors: KeyboardColors,
     isLandscape: Boolean,
-    page: KeyboardPage,
-    customerMessage: String?,
-    replyToFill: ReplyToFill?,
+    shown: ShownPage,
     onStartVoice: () -> Unit
 ) {
     // As tall as the letters, so switching back and forth does not move the app behind.
     val height = panelHeight(host.preferences, isLandscape)
     // The seller formulas need a little more when the letters are set very low.
-    val isFixedHeight = page != KeyboardPage.Calculator
+    val isFixedHeight = shown.page != KeyboardPage.Calculator
     Box(modifier = if (isFixedHeight) Modifier.height(height) else Modifier.heightIn(min = height)) {
-        when (page) {
+        when (shown.page) {
             KeyboardPage.Keyboard -> Unit
             KeyboardPage.Snippets -> SnippetsKeyboard(
+                library = replyLibrary,
                 myColor = colors,
                 isLandscape = isLandscape,
                 activeProfileId = host.session.activeProfileId,
                 preferredReplyPackId = host.session.preferredReplyPackId,
-                customerMessage = customerMessage,
-                replyToFill = replyToFill,
+                customerMessage = shown.customerMessage,
+                replyToFill = shown.replyToFill,
                 onAddReply = host::openApp,
                 onOpenTool = { toolId ->
                     when (toolId) {

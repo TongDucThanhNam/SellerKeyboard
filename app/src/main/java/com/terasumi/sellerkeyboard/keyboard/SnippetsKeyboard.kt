@@ -58,8 +58,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.terasumi.sellerkeyboard.R
 import com.terasumi.sellerkeyboard.clipboard.ClipboardEntityParser
-import com.terasumi.sellerkeyboard.database.DatabaseHelper
-import com.terasumi.sellerkeyboard.database.SellerReplyTemplateDao
 import com.terasumi.sellerkeyboard.keyboard.theme.KeyboardColors
 import com.terasumi.sellerkeyboard.keyboard.theme.LightKeyboardColors
 import com.terasumi.sellerkeyboard.seller.ReplySortMode
@@ -87,6 +85,7 @@ fun SnippetsKeyboard(
     onOpenTool: (String) -> Unit = {},
     onAction: (KeyboardAction) -> Unit
 ) = SnippetsKeyboard(
+    library = rememberReplyLibrary(),
     myColor = myColor,
     isLandscape = isLandscape,
     activeProfileId = activeProfileId,
@@ -100,6 +99,7 @@ fun SnippetsKeyboard(
 
 @Composable
 internal fun SnippetsKeyboard(
+    library: ReplyLibrary,
     myColor: KeyboardColors,
     isLandscape: Boolean,
     activeProfileId: String,
@@ -110,19 +110,21 @@ internal fun SnippetsKeyboard(
     onOpenTool: (String) -> Unit,
     onAction: (KeyboardAction) -> Unit
 ) {
-    val context = LocalContext.current
-    val dao = remember(context) { SellerReplyTemplateDao(DatabaseHelper(context)) }
+    val dao = library.dao
+    val owner = ReplyLibrary.Owner(activeProfileId, preferredReplyPackId)
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var isSearching by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf(ReplySortMode.SMART) }
     var showsSorting by remember { mutableStateOf(false) }
     /** Null until they have been read. */
-    var replies by remember { mutableStateOf<List<SellerReplyTemplate>?>(null) }
+    var replies by remember {
+        mutableStateOf(if (customerMessage == null) library.lastShown(owner) else null)
+    }
     var opened by remember(replyToFill) { mutableStateOf(replyToFill) }
 
     suspend fun refresh() {
-        replies = withContext(Dispatchers.IO) {
+        val found = withContext(Dispatchers.IO) {
             dao.listActive(
                 query = query,
                 sortMode = sortMode,
@@ -131,6 +133,10 @@ internal fun SnippetsKeyboard(
             ).let { found ->
                 if (customerMessage == null) found else SellerTopicClassifier.answersFirst(found, customerMessage)
             }
+        }
+        replies = found
+        if (query.isEmpty() && customerMessage == null && sortMode == ReplySortMode.SMART) {
+            library.remember(owner, found)
         }
     }
     LaunchedEffect(query, sortMode, activeProfileId, preferredReplyPackId, customerMessage) { refresh() }
@@ -492,9 +498,10 @@ private fun copiedValues(blank: String): List<String> {
     val repository = remember(context) { context.clipboardRepository() }
     val clips by repository.observeRecent().collectAsState()
     return remember(clips, blank) {
+        val variable = TemplateVariableMapper.variableOf(blank) ?: return@remember emptyList()
         val parser = ClipboardEntityParser()
         clips.flatMap { parser.parse(it.text) }
-            .filter { TemplateVariableMapper.suggestedVariable(it) == blank }
+            .filter { TemplateVariableMapper.suggestedVariable(it) == variable }
             .map { it.value.trim() }
             .distinct()
             .take(MAX_SUGGESTIONS)
