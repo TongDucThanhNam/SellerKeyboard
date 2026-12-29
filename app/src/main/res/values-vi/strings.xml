@@ -247,6 +247,7 @@
     <string name="settings_modern_tone_summary">hoà, khoẻ, thuý thay vì hòa, khỏe, thúy</string>
     <string name="settings_double_space">Hai dấu cách thành dấu chấm</string>
     <string name="settings_double_space_summary">Nhấn phím cách hai lần sau một từ</string>
+    <string name="settings_hold">Giữ phím để gõ ký tự phụ sau</string>
     <string name="settings_look">Giao diện</string>
     <string name="settings_theme">Màu nền</string>
     <string name="theme_system">Theo máy</string>

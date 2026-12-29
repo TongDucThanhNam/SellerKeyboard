@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.terasumi.sellerkeyboard.feedback.FeedbackKind
 import com.terasumi.sellerkeyboard.settings.OneHandedSide
 
 /** A small choice or shortcut inside a panel. */
@@ -78,10 +79,8 @@ internal fun PanelKeys(
     val currentOnAction by rememberUpdatedState(onAction)
     val input = remember {
         object : KeyboardKeyInput {
-            override fun beginCursorGesture(): Int = NO_CURSOR
-            override fun onKeyDown() = currentTyping.onKeyDown()
+            override fun onFeedback(kind: FeedbackKind) = currentTyping.onFeedback(kind)
             override fun onAction(action: KeyboardAction) = currentOnAction(action)
-            override fun onToggleLanguage() = Unit
         }
     }
     Box(modifier) {
@@ -114,6 +113,4 @@ internal fun AmountText(
     )
 }
 
-/** What a panel returns from [KeyboardKeyInput.beginCursorGesture]: it has no cursor to drag. */
-internal const val NO_CURSOR = -1
 internal val PANEL_CHIP_HEIGHT = 36.dp

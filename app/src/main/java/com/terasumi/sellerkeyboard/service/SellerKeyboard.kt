@@ -37,6 +37,8 @@ import com.terasumi.sellerkeyboard.clipboard.ActiveClipboardReader
 import com.terasumi.sellerkeyboard.clipboard.ClipboardRepository
 import com.terasumi.sellerkeyboard.clipboard.SQLiteClipboardStore
 import com.terasumi.sellerkeyboard.database.database
+import com.terasumi.sellerkeyboard.feedback.FeedbackKind
+import com.terasumi.sellerkeyboard.feedback.KeyFeedback
 import com.terasumi.sellerkeyboard.ime.EditorInfoPolicy
 import com.terasumi.sellerkeyboard.ime.AuthenticationFieldDetector
 import com.terasumi.sellerkeyboard.ime.EditorSession
@@ -287,19 +289,17 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         override val offersKeyboardSwitch: Boolean get() = this@SellerKeyboard.offersKeyboardSwitch.value
 
         override fun switchKeyboard() {
-            playKeyFeedback()
             getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
         }
 
         override fun toggleVietnamese() {
             if (session.languageMode != KeyboardLanguageMode.VIETNAMESE_ENGLISH) return
-            playKeyFeedback()
             inputController.finishComposing()
             settingsRepository.vietnameseInputEnabled = !isVietnameseOn
             refreshSettings()
         }
 
-        override fun playKeyFeedback() = keyFeedback.play(preferences)
+        override fun playKeyFeedback(kind: FeedbackKind) = keyFeedback.play(kind, preferences)
         override fun showSurface(surface: ActiveImeSurface) = updateActiveSurface(surface)
         override fun reportStripSource(source: ContextStripSource) =
             editorSessionCoordinator.updateCandidateSource(source)
@@ -368,6 +368,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         super.onStartInputView(info, restarting)
         isInputViewVisible = true
         if (session.id == 0L) startSession(info, keepSurface = false)
+        keyFeedback.prepare(settings.value.preferences)
         inputController.refresh()
         offersKeyboardSwitch.value = hasKeyboardToSwitchTo()
         val policy = currentEditorInfoPolicy()

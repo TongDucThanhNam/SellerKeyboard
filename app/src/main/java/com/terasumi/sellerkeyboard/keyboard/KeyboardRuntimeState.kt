@@ -3,8 +3,15 @@ package com.terasumi.sellerkeyboard.keyboard
 enum class ShiftMode {
     LOWERCASE,
     ONE_SHOT,
+
+    /** A finger stays on Shift while others type: every letter is a capital until it lifts. */
+    HELD,
     CAPS_LOCK
 }
+
+internal fun ShiftMode.whileHeld(): ShiftMode = if (this == ShiftMode.ONE_SHOT) ShiftMode.HELD else this
+
+internal fun ShiftMode.afterHold(): ShiftMode = if (this == ShiftMode.HELD) ShiftMode.LOWERCASE else this
 
 enum class KeyboardSurface {
     ALPHABET,
@@ -21,7 +28,7 @@ data class KeyboardRuntimeState(
         KeyboardSurface.SYMBOLS -> KeyboardState.SYMBOLS
         KeyboardSurface.ALPHABET -> when (shiftMode) {
             ShiftMode.LOWERCASE -> KeyboardState.NOCAPS
-            ShiftMode.ONE_SHOT -> KeyboardState.CAPS
+            ShiftMode.ONE_SHOT, ShiftMode.HELD -> KeyboardState.CAPS
             ShiftMode.CAPS_LOCK -> KeyboardState.DOUBLECAPS
         }
     }
@@ -50,5 +57,5 @@ internal fun resolveShiftMode(
     } else {
         ShiftMode.LOWERCASE
     }
-    ShiftMode.CAPS_LOCK -> ShiftMode.LOWERCASE
+    ShiftMode.HELD, ShiftMode.CAPS_LOCK -> ShiftMode.LOWERCASE
 }

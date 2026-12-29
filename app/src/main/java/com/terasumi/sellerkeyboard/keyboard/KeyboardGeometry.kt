@@ -19,12 +19,15 @@ internal data class KeyboardDimensions(
     val rowPitch: Float,
     val numberRowPitch: Float,
     val horizontalGap: Float,
-    val verticalGap: Float
+    val verticalGap: Float,
+    /** Empty room below the last row that still belongs to its keys. */
+    val bottomMargin: Float = 0f
 )
 
 /**
  * Places the keys of one layout. Touch areas tile the whole surface, so a finger that lands
- * between two keys, or in the margin next to "a" and "l", still types the nearest one.
+ * between two keys, or in the margin next to "a" and "l", still types the nearest one. The gap
+ * below a key is all its own: fingers land lower than people aim, not higher.
  */
 @Immutable
 internal data class KeyboardGeometry(
@@ -49,15 +52,18 @@ internal data class KeyboardGeometry(
         ): KeyboardGeometry {
             val columns = columnCount(rows)
             var top = 0f
-            val placed = rows.map { row ->
+            val placed = rows.mapIndexed { index, row ->
                 val pitch = if (row.isNumberRow() && rows.size > MAIN_ROWS) {
                     dimensions.numberRowPitch
                 } else {
                     dimensions.rowPitch
                 }
-                placeRow(row, columns, top, top + pitch, dimensions).also { top += pitch }
+                val touchTop = if (index == 0) 0f else top + dimensions.verticalGap / 2f
+                val touchBottom = top + pitch +
+                    if (index == rows.lastIndex) dimensions.bottomMargin else dimensions.verticalGap / 2f
+                placeRow(row, columns, top, top + pitch, touchTop, touchBottom, dimensions).also { top += pitch }
             }
-            return KeyboardGeometry(dimensions.width, top, placed)
+            return KeyboardGeometry(dimensions.width, top + dimensions.bottomMargin, placed)
         }
 
         fun height(rows: List<List<KeyboardKeyDefinition>>, rowPitch: Float, numberRowPitch: Float): Float {
@@ -70,6 +76,8 @@ internal data class KeyboardGeometry(
             columns: Float,
             top: Float,
             bottom: Float,
+            touchTop: Float,
+            touchBottom: Float,
             dimensions: KeyboardDimensions
         ): List<KeyBounds> {
             val units = keyUnits(row, columns)
@@ -85,9 +93,9 @@ internal data class KeyboardGeometry(
                 )
                 val touch = Rect(
                     if (index == 0) 0f else left,
-                    top,
+                    touchTop,
                     if (index == row.lastIndex) dimensions.width else right,
-                    bottom
+                    touchBottom
                 )
                 left = right
                 KeyBounds(key, visual, touch)

@@ -2,20 +2,27 @@ package com.terasumi.sellerkeyboard.keyboard
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import com.terasumi.sellerkeyboard.feedback.FeedbackKind
+import com.terasumi.sellerkeyboard.ime.CursorTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /** Distances in pixels, times in milliseconds. */
 internal data class KeyTouchConfig(
-    val touchSlop: Float,
+    /** How far a finger slides over Space, or away from Delete, before it is more than a sloppy tap. */
+    val cursorDragStart: Float,
+    val deleteDragStart: Float,
     val cursorStep: Float,
     val deleteStep: Float,
     val panelCellWidth: Float,
@@ -24,7 +31,7 @@ internal data class KeyTouchConfig(
     /** Room above the keys in which a popup may be drawn. */
     val headroom: Float,
     val spaceHoldMillis: Long,
-    val alternativesHoldMillis: Long = 280,
+    val alternativesHoldMillis: Long,
     val deleteRepeatDelayMillis: Long = 400
 )
 
@@ -35,15 +42,35 @@ internal interface KeyTouchTarget {
 
     fun alternatives(key: KeyboardKeyDefinition): List<String>
 
-    /** Ends the current word and returns the cursor position, or -1 when it is unknown. */
-    fun beginCursorGesture(): Int
-    fun onKeyDown()
+    /** Both end the current word; null when there is nothing to drag through. */
+    fun beginCursorDrag(): CursorTrack?
+    fun beginDeleteDrag(): CursorTrack?
+    fun onFeedback(kind: FeedbackKind)
     fun onAction(action: KeyboardAction)
+
+    /** Whether holding Space switches the language. */
+    val offersLanguageSwitch: Boolean
     fun onToggleLanguage()
 
     /** Whether holding the emoji key leads to the other keyboards of the device. */
     val offersKeyboardSwitch: Boolean
     fun onSwitchKeyboard()
+}
+
+internal val KeyboardKeyRole.feedback: FeedbackKind
+    get() = when (this) {
+        KeyboardKeyRole.SPACE -> FeedbackKind.SPACE
+        KeyboardKeyRole.DELETE -> FeedbackKind.DELETE
+        KeyboardKeyRole.ENTER -> FeedbackKind.ENTER
+        else -> FeedbackKind.KEY
+    }
+
+/** A key under a finger, or what is left to see of it. Read it while drawing only. */
+@Stable
+internal class TouchedKey(val bounds: KeyBounds) {
+    var isPressed = true
+    var highlight by mutableFloatStateOf(1f)
+    var popup by mutableFloatStateOf(if (bounds.key.role == KeyboardKeyRole.CHARACTER) 1f else 0f)
 }
 
 /** The row of extra characters above a held key. */
@@ -55,11 +82,14 @@ internal class AlternativesPanel(
     /** Opened from TalkBack: it stays until an entry is chosen instead of following a finger. */
     val isSticky: Boolean
 ) {
+    /** [NOTHING] while the finger is far below the key, which is the way out. */
     var selectedIndex by mutableIntStateOf(defaultIndex)
 
     val cellWidth: Float get() = bounds.width / items.size
 
     companion object {
+        const val NOTHING = -1
+
         fun open(
             anchor: Rect,
             items: List<String>,
@@ -97,33 +127,34 @@ internal class AlternativesPanel(
 internal class KeyTouchController(
     private val scope: CoroutineScope,
     private val config: KeyTouchConfig,
-    private val target: KeyTouchTarget
+    private val target: KeyTouchTarget,
+    /** Reports values from 1 to 0 for as long as it is told. */
+    private val fadeOut: suspend (millis: Int, onChange: (Float) -> Unit) -> Unit
 ) {
-    /** Keys under a finger. Read it while drawing only; it changes on every touch. */
-    var pressedKeys by mutableStateOf<List<KeyBounds>>(emptyList())
-        private set
-    var previewKey by mutableStateOf<KeyBounds?>(null)
+    /** Keys to highlight, the ones that were touched last on top. */
+    var touchedKeys by mutableStateOf<List<TouchedKey>>(emptyList())
         private set
     var panel by mutableStateOf<AlternativesPanel?>(null)
         private set
 
     private val presses = LinkedHashMap<Long, Press>()
-    private var previewJob: Job? = null
 
     private class Press(var bounds: KeyBounds, val start: Offset, val startMillis: Long) {
         var timer: Job? = null
         var isFinished = false
+        var touchedKey: TouchedKey? = null
 
         /** The key already did its work when it was touched, like Shift. */
         var isModifier = false
-        var hasRepeated = false
 
-        /** Where the cursor was when a space or delete drag began. */
-        var dragOrigin: Int? = null
-        var dragSteps = 0
+        /** Other keys were used while this modifier was held, so it is over when the finger lifts. */
+        var isChorded = false
+        var hasRepeated = false
+        var drag: TrackDrag? = null
+        var canDrag = true
 
         val role: KeyboardKeyRole get() = bounds.key.role
-        val isDragging: Boolean get() = dragOrigin != null
+        val isDragging: Boolean get() = drag != null
     }
 
     fun onDown(id: Long, position: Offset, uptimeMillis: Long) {
@@ -140,17 +171,22 @@ internal class KeyTouchController(
         val bounds = target.geometry.keyAt(position) ?: return
         val press = Press(bounds, position, uptimeMillis)
         presses[id] = press
-        target.onKeyDown()
+        target.onFeedback(press.role.feedback)
         when (press.role) {
-            KeyboardKeyRole.CHARACTER -> startHoldingCharacter(press)
+            KeyboardKeyRole.CHARACTER -> {
+                holdShift()
+                startHoldingCharacter(press)
+            }
             KeyboardKeyRole.DELETE -> startRepeatingDelete(press)
+            KeyboardKeyRole.SPACE -> if (target.offersLanguageSwitch) signalHold(press)
+            KeyboardKeyRole.EMOJI -> if (target.offersKeyboardSwitch) signalHold(press)
             KeyboardKeyRole.SHIFT, KeyboardKeyRole.LAYOUT_SWITCH -> {
                 press.isModifier = true
                 target.onAction(bounds.key.action)
             }
             else -> Unit
         }
-        refreshPressedKeys()
+        highlight(press)
     }
 
     fun onMove(id: Long, position: Offset) {
@@ -167,20 +203,19 @@ internal class KeyTouchController(
         val press = presses.remove(id) ?: return
         press.timer?.cancel()
         if (!press.isFinished) release(press, position, uptimeMillis)
-        refreshPressedKeys()
+        letGo(press)
     }
 
     /** The gesture was taken away, for example by the system or by the keyboard closing. */
     fun onCancel(id: Long) {
         val press = presses.remove(id) ?: return
         cancel(press)
-        refreshPressedKeys()
     }
 
     fun cancelAll() {
         presses.keys.toList().forEach(::onCancel)
         panel = null
-        previewKey = null
+        touchedKeys = emptyList()
     }
 
     fun openStickyAlternatives(bounds: KeyBounds) {
@@ -196,14 +231,15 @@ internal class KeyTouchController(
 
     private fun release(press: Press, position: Offset, uptimeMillis: Long) {
         if (press.isModifier) {
-            slideFromModifier(press, position)
+            if (press.isChorded) endChord(press) else slideFromModifier(press, position)
             return
         }
         when (press.role) {
             KeyboardKeyRole.SPACE -> when {
                 press.isDragging -> target.onAction(KeyboardAction.FinishCursorMove)
-                uptimeMillis - press.startMillis >= config.spaceHoldMillis -> target.onToggleLanguage()
-                else -> target.onAction(press.bounds.key.action)
+                target.offersLanguageSwitch &&
+                    uptimeMillis - press.startMillis >= config.spaceHoldMillis -> target.onToggleLanguage()
+                else -> commit(press, uptimeMillis)
             }
             KeyboardKeyRole.ENTER, KeyboardKeyRole.EMOJI -> when {
                 // Sliding off takes the press back: sending by accident cannot be undone.
@@ -225,6 +261,7 @@ internal class KeyTouchController(
     private fun commit(press: Press, uptimeMillis: Long) {
         press.timer?.cancel()
         press.isFinished = true
+        letGo(press)
         when (press.role) {
             KeyboardKeyRole.CHARACTER -> {
                 val openPanel = panel
@@ -236,11 +273,13 @@ internal class KeyTouchController(
                 }
             }
             KeyboardKeyRole.DELETE -> when {
-                press.isDragging -> if (press.dragSteps > 0) target.onAction(press.bounds.key.action)
+                press.isDragging -> if (press.drag?.isAtOrigin == false) target.onAction(press.bounds.key.action)
                 !press.hasRepeated -> target.onAction(press.bounds.key.action)
             }
             else -> target.onAction(press.bounds.key.action)
         }
+        // Only now: the second finger can be faster than the lifting of the first after a tap.
+        presses.values.filter { it.role == KeyboardKeyRole.LAYOUT_SWITCH }.forEach { it.isChorded = true }
     }
 
     private fun commitEarlierFingers(uptimeMillis: Long) {
@@ -249,17 +288,18 @@ internal class KeyTouchController(
 
     private fun cancel(press: Press) {
         press.timer?.cancel()
+        letGo(press)
         if (press.isFinished) return
         press.isFinished = true
         if (press.role == KeyboardKeyRole.CHARACTER) panel = null
-        press.dragOrigin?.let { target.onAction(KeyboardAction.RestoreCursor(it)) }
+        if (press.isChorded) endChord(press)
+        press.drag?.let { target.onAction(KeyboardAction.RestoreCursor(it.origin)) }
     }
 
     /** A second finger during a cursor or delete drag means the user wants out of it. */
     private fun cancelDrags(): Boolean {
         val dragging = presses.values.filter { it.isDragging && !it.isFinished }
         dragging.forEach(::cancel)
-        if (dragging.isNotEmpty()) refreshPressedKeys()
         return dragging.isNotEmpty()
     }
 
@@ -271,7 +311,16 @@ internal class KeyTouchController(
         press.timer = scope.launch {
             delay(config.alternativesHoldMillis)
             panel = openPanel(bounds, items, isSticky = false)
-            refreshPressedKeys()
+            press.touchedKey?.popup = 0f
+            target.onFeedback(FeedbackKind.HOLD)
+        }
+    }
+
+    /** Tells that the key does its second job if the finger lifts now. */
+    private fun signalHold(press: Press) {
+        press.timer = scope.launch {
+            delay(config.spaceHoldMillis)
+            target.onFeedback(FeedbackKind.HOLD)
         }
     }
 
@@ -279,7 +328,15 @@ internal class KeyTouchController(
         val openPanel = panel
         if (openPanel != null) {
             val cells = ((position.x - press.start.x) / openPanel.cellWidth).roundToInt()
-            openPanel.selectedIndex = (openPanel.defaultIndex + cells).coerceIn(openPanel.items.indices)
+            val selected = if (position.y > press.bounds.touch.bottom + press.bounds.visual.height) {
+                AlternativesPanel.NOTHING
+            } else {
+                (openPanel.defaultIndex + cells).coerceIn(openPanel.items.indices)
+            }
+            if (selected != openPanel.selectedIndex) {
+                openPanel.selectedIndex = selected
+                target.onFeedback(FeedbackKind.STEP)
+            }
             return
         }
         if (isStillOn(press.bounds, position)) return
@@ -287,7 +344,7 @@ internal class KeyTouchController(
         if (next.key.role != KeyboardKeyRole.CHARACTER) return
         press.bounds = next
         startHoldingCharacter(press)
-        refreshPressedKeys()
+        highlight(press)
     }
 
     private fun startRepeatingDelete(press: Press) {
@@ -296,6 +353,7 @@ internal class KeyTouchController(
             var count = 0
             while (true) {
                 press.hasRepeated = true
+                target.onFeedback(FeedbackKind.REPEATED_DELETE)
                 val byWord = count >= LETTERS_BEFORE_WORDS
                 target.onAction(if (byWord) KeyboardAction.DeleteWord else press.bounds.key.action)
                 delay(if (byWord) DELETE_WORD_INTERVAL_MS else DELETE_INTERVAL_MS)
@@ -305,44 +363,66 @@ internal class KeyTouchController(
     }
 
     private fun dragCursor(press: Press, position: Offset) {
-        val steps = KeyboardGesturePolicy.cursorSteps(
-            horizontalDistancePx = position.x - press.start.x,
-            touchSlopPx = config.touchSlop,
-            stepPx = config.cursorStep
-        )
+        val distance = position.x - press.start.x
         if (!press.isDragging) {
-            if (steps == 0) return
-            press.dragOrigin = target.beginCursorGesture().takeIf { it >= 0 } ?: return
+            if (abs(distance) < config.cursorDragStart) return
+            startDrag(press, config.cursorDragStart * sign(distance), config.cursorStep, target::beginCursorDrag)
         }
-        if (steps == press.dragSteps) return
-        press.dragSteps = steps
-        target.onAction(
-            KeyboardAction.MoveCursorTo((checkNotNull(press.dragOrigin) + steps).coerceAtLeast(0))
-        )
+        val drag = press.drag ?: return
+        if (!drag.moveTo(position.x)) return
+        target.onFeedback(FeedbackKind.STEP)
+        target.onAction(KeyboardAction.MoveCursorTo(drag.position))
     }
 
     private fun dragDelete(press: Press, position: Offset) {
         if (press.hasRepeated) return
-        val count = KeyboardGesturePolicy.deletePreviewCount(
-            horizontalDistancePx = position.x - press.start.x,
-            touchSlopPx = config.touchSlop,
-            stepPx = config.deleteStep
-        )
         if (!press.isDragging) {
-            if (count == 0) return
-            press.timer?.cancel()
-            press.dragOrigin = target.beginCursorGesture().takeIf { it >= 0 } ?: return
+            if (press.start.x - position.x < config.deleteDragStart) return
+            startDrag(press, -config.deleteDragStart, config.deleteStep, target::beginDeleteDrag)
         }
-        if (count == press.dragSteps) return
-        press.dragSteps = count
-        val origin = checkNotNull(press.dragOrigin)
+        val drag = press.drag ?: return
+        if (!drag.moveTo(position.x)) return
+        target.onFeedback(FeedbackKind.STEP)
         target.onAction(
-            if (count == 0) {
-                KeyboardAction.RestoreCursor(origin)
+            if (drag.isAtOrigin) {
+                KeyboardAction.RestoreCursor(drag.origin)
             } else {
-                KeyboardAction.PreviewDeleteBackward(graphemeCount = count, cursorPosition = origin)
+                KeyboardAction.PreviewDelete(start = drag.position, end = drag.origin)
             }
         )
+    }
+
+    /** The first step is made at [startDistance], and every further one after another [step]. */
+    private fun startDrag(press: Press, startDistance: Float, step: Float, begin: () -> CursorTrack?) {
+        if (!press.canDrag) return
+        val track = begin()
+        if (track == null) {
+            press.canDrag = false
+            return
+        }
+        press.timer?.cancel()
+        press.drag = TrackDrag(track, step, startX = press.start.x + startDistance - step * sign(startDistance))
+    }
+
+    /** Capitals until the finger on Shift lifts. */
+    private fun holdShift() {
+        val shift = presses.values.firstOrNull { it.role == KeyboardKeyRole.SHIFT && !it.isChorded } ?: return
+        shift.isChorded = true
+        target.onAction(KeyboardAction.HoldShift)
+    }
+
+    private fun endChord(press: Press) {
+        when (press.role) {
+            KeyboardKeyRole.SHIFT -> target.onAction(KeyboardAction.ReleaseShift)
+            else -> returnToLetters(press)
+        }
+    }
+
+    private fun returnToLetters(press: Press) {
+        val opened = (press.bounds.key.action as? KeyboardAction.SwitchState)?.newState
+        if (opened == KeyboardState.NUMBERS || opened == KeyboardState.SYMBOLS) {
+            target.onAction(KeyboardAction.SwitchState(KeyboardState.NOCAPS))
+        }
     }
 
     /** Touching Shift or ?123 and sliding to a key types just that one key. */
@@ -351,9 +431,7 @@ internal class KeyTouchController(
         val key = target.geometry.keyAt(position)?.key ?: return
         if (key.role != KeyboardKeyRole.CHARACTER) return
         target.onAction(key.action)
-        if (press.role == KeyboardKeyRole.LAYOUT_SWITCH) {
-            target.onAction(KeyboardAction.SwitchState(KeyboardState.NOCAPS))
-        }
+        if (press.role == KeyboardKeyRole.LAYOUT_SWITCH) returnToLetters(press)
     }
 
     private fun isStillOn(bounds: KeyBounds, position: Offset): Boolean {
@@ -379,21 +457,29 @@ internal class KeyTouchController(
         panel.items.getOrNull(index)?.let { target.onAction(KeyboardAction.KeyPress(it)) }
     }
 
-    private fun refreshPressedKeys() {
-        val active = presses.values.filterNot { it.isFinished }
-        pressedKeys = active.map { it.bounds }
-        val preview = active.lastOrNull { it.role == KeyboardKeyRole.CHARACTER }
-            ?.bounds
-            ?.takeIf { panel == null }
-        previewJob?.cancel()
-        if (preview != null || panel != null) {
-            previewKey = preview
-        } else if (previewKey != null) {
-            // A quick tap is shorter than the eye needs to read the popup.
-            previewJob = scope.launch {
-                delay(PREVIEW_LINGER_MS)
-                previewKey = null
+    /** Shows that a finger is on the key of [press], and no longer on the one before it. */
+    private fun highlight(press: Press) {
+        letGo(press)
+        val key = TouchedKey(press.bounds)
+        press.touchedKey = key
+        // The same key again starts anew instead of adding to what is fading.
+        touchedKeys = touchedKeys.filter { it.isPressed || it.bounds.visual != key.bounds.visual } + key
+    }
+
+    /** Nothing waits for this: the next key can be typed at any time. */
+    private fun letGo(press: Press) {
+        val key = press.touchedKey ?: return
+        press.touchedKey = null
+        key.isPressed = false
+        scope.launch {
+            val highlight = launch { fadeOut(HIGHLIGHT_FADE_MS) { key.highlight = it } }
+            if (key.popup > 0f) {
+                // A quick tap is shorter than the eye needs to read the popup.
+                delay(POPUP_LINGER_MS)
+                fadeOut(POPUP_FADE_MS) { key.popup = it }
             }
+            highlight.join()
+            touchedKeys = touchedKeys - key
         }
     }
 
@@ -401,7 +487,9 @@ internal class KeyTouchController(
         const val DELETE_INTERVAL_MS = 50L
         const val DELETE_WORD_INTERVAL_MS = 140L
         const val LETTERS_BEFORE_WORDS = 18
-        const val PREVIEW_LINGER_MS = 60L
+        const val HIGHLIGHT_FADE_MS = 110
+        const val POPUP_LINGER_MS = 50L
+        const val POPUP_FADE_MS = 60
 
         /** How far, in key heights, a finger may leave a key before the press moves on. */
         const val SLIDE_SLACK = 0.35f

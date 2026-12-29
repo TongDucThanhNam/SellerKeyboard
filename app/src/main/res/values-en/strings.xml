@@ -252,6 +252,7 @@
     <string name="settings_modern_tone_summary">hoà, khoẻ, thuý instead of hòa, khỏe, thúy</string>
     <string name="settings_double_space">Double space for a full stop</string>
     <string name="settings_double_space_summary">Press space twice after a word</string>
+    <string name="settings_hold">Hold a key for its other characters</string>
     <string name="settings_look">Look</string>
     <string name="settings_theme">Theme</string>
     <string name="theme_system">System</string>

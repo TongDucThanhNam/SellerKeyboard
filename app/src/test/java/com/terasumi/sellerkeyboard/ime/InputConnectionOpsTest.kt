@@ -138,22 +138,6 @@ class InputConnectionOpsTest {
     }
 
     @Test
-    fun previewDelete_selectsWholeGraphemeClusters_andRestoreCollapsesSelection() {
-        val text = "ab👩‍💻"
-        val fake = FakeImeConnection(textBeforeCursor = text)
-        val ops = InputConnectionOps { fake }
-
-        assertTrue(ops.previewDeleteBackward(graphemeCount = 2, cursorPosition = text.length))
-        assertTrue(ops.restoreCursor(text.length))
-
-        val expectedStart = text.length - "b👩‍💻".length
-        assertEquals(
-            listOf("selection:$expectedStart:${text.length}", "selection:${text.length}:${text.length}"),
-            fake.calls
-        )
-    }
-
-    @Test
     fun moveCursor_rejectsNegativePositions() {
         val fake = FakeImeConnection()
         val ops = InputConnectionOps { fake }

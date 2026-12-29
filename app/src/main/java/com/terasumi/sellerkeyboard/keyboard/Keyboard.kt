@@ -1,5 +1,8 @@
 package com.terasumi.sellerkeyboard.keyboard
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -75,10 +78,13 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.terasumi.sellerkeyboard.R
+import com.terasumi.sellerkeyboard.feedback.FeedbackKind
+import com.terasumi.sellerkeyboard.ime.CursorTrack
 import com.terasumi.sellerkeyboard.ime.EditorSession
 import com.terasumi.sellerkeyboard.keyboard.theme.KeyboardColors
 import com.terasumi.sellerkeyboard.keyboard.theme.LightKeyboardColors
 import com.terasumi.sellerkeyboard.settings.KeyboardHeightPreset
+import com.terasumi.sellerkeyboard.settings.KeyboardPreferences
 import com.terasumi.sellerkeyboard.settings.OneHandedSide
 import kotlin.math.roundToInt
 
@@ -133,10 +139,8 @@ fun Keyboard(
         spaceBar = SpaceBarLabel(),
         input = remember {
             object : KeyboardKeyInput {
-                override fun beginCursorGesture(): Int = -1
-                override fun onKeyDown() = Unit
+                override fun onFeedback(kind: FeedbackKind) = Unit
                 override fun onAction(action: KeyboardAction) = currentOnAction(action)
-                override fun onToggleLanguage() = Unit
             }
         }
     )
@@ -154,7 +158,10 @@ internal data class KeyboardKeyStyle(
     /** Holding the emoji key opens the list of keyboards. */
     val offersKeyboardSwitch: Boolean = false,
     /** Replaces the height that [heightPreset] gives. */
-    val rowPitch: Dp? = null
+    val rowPitch: Dp? = null,
+    /** Empty room below the last row in which a touch still counts for its keys. */
+    val bottomMargin: Dp = 0.dp,
+    val holdMillis: Int = KeyboardPreferences.DEFAULT_HOLD_MILLIS
 )
 
 /** What the space bar shows, and what TalkBack says when holding it switches the language. */
@@ -164,12 +171,13 @@ internal data class SpaceBarLabel(
     val toggleDescription: String? = null
 )
 
-/** Receives what the keys do. */
+/** Receives what the keys do. The fields of a panel have no cursor to drag. */
 internal interface KeyboardKeyInput {
-    fun beginCursorGesture(): Int
-    fun onKeyDown()
+    fun beginCursorDrag(): CursorTrack? = null
+    fun beginDeleteDrag(): CursorTrack? = null
+    fun onFeedback(kind: FeedbackKind)
     fun onAction(action: KeyboardAction)
-    fun onToggleLanguage()
+    fun onToggleLanguage() = Unit
     fun onSwitchKeyboard() = Unit
 }
 
@@ -203,7 +211,8 @@ internal fun KeyboardKeys(
                     rowPitch = (style.rowPitch ?: keyRowPitch(style.heightPreset, style.isLandscape)).toPx(),
                     numberRowPitch = numberRowPitch(style.heightPreset).toPx(),
                     horizontalGap = 5.dp.toPx(),
-                    verticalGap = (if (style.isLandscape) 6.dp else 9.dp).toPx()
+                    verticalGap = (if (style.isLandscape) 6.dp else 9.dp).toPx(),
+                    bottomMargin = style.bottomMargin.toPx()
                 )
             }
         }
@@ -218,6 +227,7 @@ internal fun KeyboardKeys(
         val controller = rememberTouchController(
             geometry = { geometryState.value },
             style = style,
+            offersLanguageSwitch = spaceBar.toggleDescription != null,
             input = input
         )
         // A finger that is still down must not go on deleting where nobody can see it.
@@ -242,6 +252,7 @@ internal fun KeyboardKeys(
 private fun rememberTouchController(
     geometry: () -> KeyboardGeometry,
     style: KeyboardKeyStyle,
+    offersLanguageSwitch: Boolean,
     input: KeyboardKeyInput
 ): KeyTouchController {
     val scope = rememberCoroutineScope()
@@ -249,20 +260,23 @@ private fun rememberTouchController(
     val viewConfiguration = LocalViewConfiguration.current
     val currentGeometry by rememberUpdatedState(geometry)
     val currentStyle by rememberUpdatedState(style)
+    val currentOffersLanguageSwitch by rememberUpdatedState(offersLanguageSwitch)
     val currentInput by rememberUpdatedState(input)
-    val controller = remember(scope, density, viewConfiguration) {
+    val controller = remember(scope, density, viewConfiguration, style.holdMillis) {
         KeyTouchController(
             scope = scope,
             config = with(density) {
                 KeyTouchConfig(
-                    touchSlop = viewConfiguration.touchSlop,
+                    cursorDragStart = 18.dp.toPx(),
+                    deleteDragStart = 24.dp.toPx(),
                     cursorStep = 11.dp.toPx(),
                     deleteStep = 24.dp.toPx(),
                     panelCellWidth = 42.dp.toPx(),
                     panelCellHeight = 48.dp.toPx(),
                     panelGap = 6.dp.toPx(),
                     headroom = KEYBOARD_STRIP_HEIGHT.toPx(),
-                    spaceHoldMillis = viewConfiguration.longPressTimeoutMillis
+                    spaceHoldMillis = viewConfiguration.longPressTimeoutMillis,
+                    alternativesHoldMillis = style.holdMillis.toLong()
                 )
             },
             target = object : KeyTouchTarget {
@@ -271,12 +285,17 @@ private fun rememberTouchController(
                 override fun alternatives(key: KeyboardKeyDefinition): List<String> =
                     alternativesFor(key, currentStyle, currentGeometry().rows.size > 4)
 
-                override fun beginCursorGesture(): Int = currentInput.beginCursorGesture()
-                override fun onKeyDown() = currentInput.onKeyDown()
+                override fun beginCursorDrag(): CursorTrack? = currentInput.beginCursorDrag()
+                override fun beginDeleteDrag(): CursorTrack? = currentInput.beginDeleteDrag()
+                override fun onFeedback(kind: FeedbackKind) = currentInput.onFeedback(kind)
                 override fun onAction(action: KeyboardAction) = currentInput.onAction(action)
+                override val offersLanguageSwitch: Boolean get() = currentOffersLanguageSwitch
                 override fun onToggleLanguage() = currentInput.onToggleLanguage()
                 override val offersKeyboardSwitch: Boolean get() = currentStyle.offersKeyboardSwitch
                 override fun onSwitchKeyboard() = currentInput.onSwitchKeyboard()
+            },
+            fadeOut = { millis, onChange ->
+                animate(1f, 0f, animationSpec = tween(millis, easing = LinearEasing)) { value, _ -> onChange(value) }
             }
         )
     }
@@ -407,7 +426,7 @@ private fun Key(
                 contentDescription = description
                 role = Role.Button
                 onClick {
-                    input.onKeyDown()
+                    input.onFeedback(key.role.feedback)
                     input.onAction(key.action)
                     true
                 }
@@ -418,11 +437,13 @@ private fun Key(
                     }
                 } else if (key.role == KeyboardKeyRole.SPACE && spaceBar.toggleDescription != null) {
                     onLongClick {
+                        input.onFeedback(FeedbackKind.HOLD)
                         input.onToggleLanguage()
                         true
                     }
                 } else if (switchLabel != null) {
                     onLongClick(switchLabel) {
+                        input.onFeedback(FeedbackKind.HOLD)
                         input.onSwitchKeyboard()
                         true
                     }
@@ -497,16 +518,18 @@ private fun TouchOverlay(controller: KeyTouchController, style: KeyboardKeyStyle
         modifier = Modifier
             .matchLayer()
             .drawBehind {
-                controller.pressedKeys.forEach { bounds ->
+                val touchedKeys = controller.touchedKeys
+                touchedKeys.forEach { touched ->
                     drawRoundRect(
                         color = style.colors.pressedOverlay,
-                        topLeft = bounds.visual.topLeft,
-                        size = bounds.visual.size,
-                        cornerRadius = keyCorner(style)
+                        topLeft = touched.bounds.visual.topLeft,
+                        size = touched.bounds.visual.size,
+                        cornerRadius = keyCorner(style),
+                        alpha = touched.highlight
                     )
                 }
                 if (style.showPopups) {
-                    controller.previewKey?.let { drawPreview(it, textMeasurer, style) }
+                    touchedKeys.forEach { if (it.popup > 0f) drawPreview(it, textMeasurer, style) }
                 }
                 controller.panel?.let { drawPanel(it, textMeasurer, style) }
             }
@@ -515,15 +538,16 @@ private fun TouchOverlay(controller: KeyTouchController, style: KeyboardKeyStyle
 
 private fun Modifier.matchLayer(): Modifier = fillMaxWidth().height(0.dp).graphicsLayer(clip = false)
 
-private fun DrawScope.drawPreview(bounds: KeyBounds, textMeasurer: TextMeasurer, style: KeyboardKeyStyle) {
-    val key = bounds.visual
+private fun DrawScope.drawPreview(touched: TouchedKey, textMeasurer: TextMeasurer, style: KeyboardKeyStyle) {
+    val key = touched.bounds.visual
+    val alpha = touched.popup
     val width = maxOf(key.width * 1.3f, 46.dp.toPx())
     val height = (if (style.isLandscape) 46.dp else 54.dp).toPx()
     val left = (key.center.x - width / 2f).coerceIn(2.dp.toPx(), maxOf(2.dp.toPx(), size.width - width - 2.dp.toPx()))
     val top = (key.top - height - 4.dp.toPx()).coerceAtLeast(2.dp.toPx() - KEYBOARD_STRIP_HEIGHT.toPx())
-    drawPopup(Rect(left, top, left + width, top + height), style)
+    drawPopup(Rect(left, top, left + width, top + height), style, alpha)
     val label = textMeasurer.measure(
-        bounds.key.label,
+        touched.bounds.key.label,
         TextStyle(color = style.colors.iconColor, fontSize = 30.sp)
     )
     drawText(
@@ -531,7 +555,8 @@ private fun DrawScope.drawPreview(bounds: KeyBounds, textMeasurer: TextMeasurer,
         topLeft = Offset(
             left + (width - label.size.width) / 2f,
             top + (height - label.size.height) / 2f
-        )
+        ),
+        alpha = alpha
     )
 }
 
@@ -566,21 +591,23 @@ private fun DrawScope.drawPanel(panel: AlternativesPanel, textMeasurer: TextMeas
     }
 }
 
-private fun DrawScope.drawPopup(bounds: Rect, style: KeyboardKeyStyle) {
+private fun DrawScope.drawPopup(bounds: Rect, style: KeyboardKeyStyle, alpha: Float = 1f) {
     val corner = CornerRadius(12.dp.toPx())
     drawRoundRect(
         color = style.colors.keyShadow,
         topLeft = bounds.topLeft.plus(Offset(0f, 2.dp.toPx())),
         size = bounds.size,
-        cornerRadius = corner
+        cornerRadius = corner,
+        alpha = alpha
     )
-    drawRoundRect(style.colors.popupBackground, bounds.topLeft, bounds.size, corner)
+    drawRoundRect(style.colors.popupBackground, bounds.topLeft, bounds.size, corner, alpha = alpha)
     drawRoundRect(
         color = style.colors.keyShadow,
         topLeft = bounds.topLeft,
         size = bounds.size,
         cornerRadius = corner,
-        style = Stroke(0.75.dp.toPx())
+        style = Stroke(0.75.dp.toPx()),
+        alpha = alpha
     )
 }
 

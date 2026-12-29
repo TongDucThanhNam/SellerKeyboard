@@ -168,7 +168,7 @@ class KeyboardInputControllerTest {
     }
 
     @Test
-    fun acceptedCandidate_bringsASpaceThatPunctuationSwallows() {
+    fun acceptedCandidate_bringsASpaceThatMovesBehindPunctuation() {
         val field = Field()
         field.start()
         field.type("cam")
@@ -176,8 +176,80 @@ class KeyboardInputControllerTest {
         field.tap(KeyboardAction.AcceptCandidate("cảm", completesWord = true))
         assertEquals("cảm ", field.text)
         field.type(",")
+        assertEquals("cảm, ", field.text)
 
-        assertEquals("cảm,", field.text)
+        // The Space that most people press anyway is not added to it.
+        field.type(" b")
+        assertEquals("cảm, b", field.text)
+    }
+
+    @Test
+    fun punctuationAfterACandidate_canBeRepeatedAndStartsASentence() {
+        val field = Field()
+        field.start()
+        field.type("cam")
+        field.tap(KeyboardAction.AcceptCandidate("cảm", completesWord = true))
+        field.type("!!")
+        assertEquals("cảm!! ", field.text)
+        assertEquals(ShiftMode.ONE_SHOT, field.shift)
+    }
+
+    @Test
+    fun aSecondSpaceAfterACandidate_endsTheSentence() {
+        val field = Field()
+        field.start()
+        field.type("cam")
+        field.tap(KeyboardAction.AcceptCandidate("cảm", completesWord = true))
+        field.type(" ")
+        assertEquals("cảm ", field.text)
+        field.type(" ")
+        assertEquals("cảm. ", field.text)
+    }
+
+    @Test
+    fun aHeldShift_writesCapitalsUntilItIsReleased() {
+        val field = Field("ok ")
+        field.start()
+        field.tap(KeyboardAction.Shift)
+        field.tap(KeyboardAction.HoldShift)
+        field.type("SOOCS")
+        assertEquals("ok SỐC", field.text)
+        assertEquals(ShiftMode.HELD, field.shift)
+        field.tap(KeyboardAction.ReleaseShift)
+        assertEquals(ShiftMode.LOWERCASE, field.shift)
+    }
+
+    @Test
+    fun aCursorDrag_knowsTheTextOnBothSides() {
+        val field = Field("a👍b")
+        field.start()
+        field.tap(KeyboardAction.MoveCursorTo(3))
+        val track = checkNotNull(field.controller.beginCursorDrag())
+        assertEquals(listOf(0, 1, 3, 4), track.stops)
+        assertEquals(3, track.start)
+    }
+
+    @Test
+    fun aDeleteDrag_selectsTheWordsThatDeleteThenTakes() {
+        val field = Field("áo này còn")
+        field.start()
+        val track = checkNotNull(field.controller.beginDeleteDrag())
+        assertEquals(listOf(0, 3, 7, 10), track.stops)
+        field.tap(KeyboardAction.PreviewDelete(3, 10))
+        // What is selected is deleted by the key itself.
+        assertEquals(null, field.controller.beginDeleteDrag())
+        field.tap(KeyboardAction.Delete)
+        assertEquals("áo ", field.text)
+    }
+
+    @Test
+    fun atTheStartOfTheText_thereIsNothingToDelete() {
+        val field = Field("a")
+        field.start()
+        assertEquals(true, field.controller.canDelete)
+        field.tap(KeyboardAction.Delete)
+        assertEquals("", field.text)
+        assertEquals(false, field.controller.canDelete)
     }
 
     @Test

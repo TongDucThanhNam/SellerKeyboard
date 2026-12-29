@@ -124,6 +124,11 @@ class KeyboardSettingsRepository(context: Context) {
         get() = prefs.getBoolean(PREF_SYMBOL_HINTS, true)
         set(value) = prefs.edit { putBoolean(PREF_SYMBOL_HINTS, value) }
 
+    var holdMillis: Int
+        get() = prefs.getInt(PREF_HOLD_MILLIS, KeyboardPreferences.DEFAULT_HOLD_MILLIS)
+            .coerceIn(KeyboardPreferences.HOLD_MILLIS)
+        set(value) = prefs.edit { putInt(PREF_HOLD_MILLIS, value.coerceIn(KeyboardPreferences.HOLD_MILLIS)) }
+
     /** Calls [onChanged] on the main thread after any setting changes, until it is closed. */
     fun observe(onChanged: () -> Unit): AutoCloseable {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> onChanged() }
@@ -149,7 +154,8 @@ class KeyboardSettingsRepository(context: Context) {
         toolbarOrder = toolbarOrder,
         modernTonePlacement = modernTonePlacement,
         doubleSpacePeriod = doubleSpacePeriod,
-        symbolHints = symbolHints
+        symbolHints = symbolHints,
+        holdMillis = holdMillis
     )
 
     fun save(preferences: KeyboardPreferences) {
@@ -171,6 +177,7 @@ class KeyboardSettingsRepository(context: Context) {
             putBoolean(PREF_MODERN_TONE_PLACEMENT, preferences.modernTonePlacement)
             putBoolean(PREF_DOUBLE_SPACE_PERIOD, preferences.doubleSpacePeriod)
             putBoolean(PREF_SYMBOL_HINTS, preferences.symbolHints)
+            putInt(PREF_HOLD_MILLIS, preferences.holdMillis.coerceIn(KeyboardPreferences.HOLD_MILLIS))
         }
     }
 
@@ -203,5 +210,6 @@ class KeyboardSettingsRepository(context: Context) {
         const val PREF_MODERN_TONE_PLACEMENT = "pref_modern_tone_placement"
         const val PREF_DOUBLE_SPACE_PERIOD = "pref_double_space_period"
         const val PREF_SYMBOL_HINTS = "pref_symbol_hints"
+        const val PREF_HOLD_MILLIS = "pref_hold_millis"
     }
 }

@@ -25,6 +25,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -40,6 +41,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.terasumi.sellerkeyboard.R
+import com.terasumi.sellerkeyboard.feedback.FeedbackKind
+import com.terasumi.sellerkeyboard.feedback.KeyFeedback
 import com.terasumi.sellerkeyboard.settings.KeyboardHeightPreset
 import com.terasumi.sellerkeyboard.settings.KeyboardLanguageMode
 import com.terasumi.sellerkeyboard.settings.KeyboardPreferences
@@ -49,6 +52,7 @@ import com.terasumi.sellerkeyboard.settings.OneHandedSide
 import com.terasumi.sellerkeyboard.suggestion.SharedPreferencesPersonalDictionary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /** Everything that changes how the keyboard looks and types. An open keyboard follows at once. */
 @Composable
@@ -155,6 +159,13 @@ private fun TypingSettings(preferences: KeyboardPreferences, onChange: (Keyboard
             isOn = preferences.doubleSpacePeriod,
             onChange = { onChange(preferences.copy(doubleSpacePeriod = it)) }
         )
+        SliderRow(
+            title = stringResource(R.string.settings_hold),
+            value = preferences.holdMillis.toFloat(),
+            range = KeyboardPreferences.HOLD_MILLIS.run { first.toFloat()..last.toFloat() },
+            valueLabel = { "${roundedHold(it)} ms" },
+            onChange = { onChange(preferences.copy(holdMillis = roundedHold(it))) }
+        )
     }
 }
 
@@ -201,36 +212,52 @@ private fun LookSettings(preferences: KeyboardPreferences, onChange: (KeyboardPr
     }
 }
 
+/** Finer steps cannot be felt. */
+private fun roundedHold(millis: Float): Int = (millis / 10f).roundToInt() * 10
+
+/** Every change is played at once, so that the right strength is found without leaving the page. */
 @Composable
 private fun FeedbackSettings(preferences: KeyboardPreferences, onChange: (KeyboardPreferences) -> Unit) {
+    val context = LocalContext.current
+    val feedback = remember(context) { KeyFeedback(context) }
+    DisposableEffect(feedback) { onDispose(feedback::close) }
+    fun changeAndPlay(updated: KeyboardPreferences) {
+        onChange(updated)
+        feedback.play(FeedbackKind.KEY, updated)
+    }
+
     Group(title = stringResource(R.string.settings_feedback)) {
         SwitchRow(stringResource(R.string.settings_popup), preferences.popupPreview, {
             onChange(preferences.copy(popupPreview = it))
         })
         SwitchRow(stringResource(R.string.settings_haptic), preferences.hapticEnabled, {
-            onChange(preferences.copy(hapticEnabled = it))
+            changeAndPlay(preferences.copy(hapticEnabled = it))
         })
         if (preferences.hapticEnabled) {
             SliderRow(
                 title = stringResource(R.string.settings_haptic_strength),
                 value = preferences.hapticStrength.toFloat(),
                 range = 1f..255f,
-                onChange = { onChange(preferences.copy(hapticStrength = it.toInt())) }
+                valueLabel = { percent(it / 255f) },
+                onChange = { changeAndPlay(preferences.copy(hapticStrength = it.toInt())) }
             )
         }
         SwitchRow(stringResource(R.string.settings_sound), preferences.soundEnabled, {
-            onChange(preferences.copy(soundEnabled = it))
+            changeAndPlay(preferences.copy(soundEnabled = it))
         })
         if (preferences.soundEnabled) {
             SliderRow(
                 title = stringResource(R.string.settings_sound_volume),
                 value = preferences.soundVolume,
                 range = 0f..1f,
-                onChange = { onChange(preferences.copy(soundVolume = it)) }
+                valueLabel = ::percent,
+                onChange = { changeAndPlay(preferences.copy(soundVolume = it)) }
             )
         }
     }
 }
+
+private fun percent(share: Float): String = "${(share * 100).roundToInt()}%"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

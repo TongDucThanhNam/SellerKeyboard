@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.terasumi.sellerkeyboard.ime.AutoCapitalization
+import com.terasumi.sellerkeyboard.ime.CursorTrack
 import com.terasumi.sellerkeyboard.ime.EditorCapsModeRequest
 import com.terasumi.sellerkeyboard.ime.EditorSession
 import com.terasumi.sellerkeyboard.ime.EditorTextTracker
@@ -87,10 +88,29 @@ internal class KeyboardInputController(
             }
         }
 
-    /** Ends the word being typed and returns where a cursor drag starts, or -1 when unknown. */
-    fun beginCursorGesture(): Int {
+    /** Whether a held delete key has something left to take away. */
+    val canDelete: Boolean get() = !textTracker.isCursorCollapsed || textTracker.selectionEnd > 0
+
+    /** Ends the word being typed and returns where the cursor can be dragged to, if that is known. */
+    fun beginCursorDrag(): CursorTrack? {
         finishComposing()
-        return cursorPosition
+        if (!textTracker.isSelectionKnown) return null
+        val before = inputConnectionOps.getTextBeforeCursor(DRAG_CONTEXT_UTF16)
+        return CursorTrack.ofCharacters(
+            before = if (textTracker.isCursorCollapsed) before else before?.let { "$it${selectedText()}" },
+            after = inputConnectionOps.getTextAfterCursor(DRAG_CONTEXT_UTF16),
+            cursor = maxOf(textTracker.selectionStart, textTracker.selectionEnd),
+            reach = UNSEEN_TEXT_REACH
+        )
+    }
+
+    /** The words that dragging the delete key can select, or null where it only deletes. */
+    fun beginDeleteDrag(): CursorTrack? {
+        finishComposing()
+        if (!textTracker.isCursorCollapsed) return null
+        return inputConnectionOps.getTextBeforeCursor(DRAG_CONTEXT_UTF16)
+            ?.takeIf(CharSequence::isNotEmpty)
+            ?.let { CursorTrack.ofWords(it, textTracker.selectionEnd) }
     }
 
     fun selectedText(): String = inputConnectionOps.getSelectedText()?.toString().orEmpty()
@@ -130,7 +150,9 @@ internal class KeyboardInputController(
         )
         lastShiftTapTime = result.lastShiftTapTime
         if (!action.editsText()) {
-            runtime.update(result.state)
+            runtime.update(
+                if (action == KeyboardAction.ReleaseShift) result.state.withAutomaticShift(session) else result.state
+            )
             return
         }
         editCount += 1
@@ -165,7 +187,7 @@ internal class KeyboardInputController(
 
     private fun KeyboardRuntimeState.withAutomaticShift(session: EditorSession): KeyboardRuntimeState {
         val policy = session.policy()
-        if (shiftMode == ShiftMode.CAPS_LOCK || !policy.canAutoCapitalize) return this
+        if (shiftMode == ShiftMode.CAPS_LOCK || shiftMode == ShiftMode.HELD || !policy.canAutoCapitalize) return this
         val modes = EditorCapsModeRequest.fromInputType(session.inputType)
         val capitalize = when {
             modes == 0 -> false
@@ -197,11 +219,21 @@ internal class KeyboardInputController(
 
     private fun KeyboardAction.editsText(): Boolean = when (this) {
         KeyboardAction.Shift,
+        KeyboardAction.HoldShift,
+        KeyboardAction.ReleaseShift,
         KeyboardAction.OpenEmoji,
         is KeyboardAction.SwitchState,
         is KeyboardAction.MoveCursorTo,
-        is KeyboardAction.PreviewDeleteBackward,
+        is KeyboardAction.PreviewDelete,
         is KeyboardAction.RestoreCursor -> false
         else -> true
+    }
+
+    private companion object {
+        /** More than a finger can cross, whatever the characters are. */
+        const val DRAG_CONTEXT_UTF16 = 512
+
+        /** How far the cursor can be dragged through text that the app does not show. */
+        const val UNSEEN_TEXT_REACH = 128
     }
 }

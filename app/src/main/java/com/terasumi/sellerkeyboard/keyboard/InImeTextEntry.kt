@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.terasumi.sellerkeyboard.R
+import com.terasumi.sellerkeyboard.feedback.FeedbackKind
 import com.terasumi.sellerkeyboard.ime.EditorSession
 import com.terasumi.sellerkeyboard.ime.GraphemeDeletion
 import com.terasumi.sellerkeyboard.ime.InputFieldKind
@@ -94,16 +95,18 @@ internal class InImeTyping(
     val style: KeyboardKeyStyle,
     val isVietnameseOn: Boolean,
     val hasNumberRow: Boolean,
-    val onKeyDown: () -> Unit,
+    val onFeedback: (FeedbackKind) -> Unit,
     val entry: InImeEntryState = InImeEntryState()
-)
+) {
+    fun onKeyDown() = onFeedback(FeedbackKind.KEY)
+}
 
 internal val LocalInImeTyping = staticCompositionLocalOf {
     InImeTyping(
         style = KeyboardKeyStyle(LightKeyboardColors, isLandscape = false),
         isVietnameseOn = true,
         hasNumberRow = false,
-        onKeyDown = {}
+        onFeedback = {}
     )
 }
 
@@ -217,10 +220,7 @@ internal fun InImeTextEntry(
         object : KeyboardKeyInput {
             private var lastShiftMillis = 0L
 
-            override fun beginCursorGesture(): Int = NO_CURSOR
-            override fun onToggleLanguage() = Unit
-
-            override fun onKeyDown() = currentTyping.onKeyDown()
+            override fun onFeedback(kind: FeedbackKind) = currentTyping.onFeedback(kind)
 
             override fun onAction(action: KeyboardAction) {
                 val text = currentValue()
@@ -247,6 +247,8 @@ internal fun InImeTextEntry(
                         )
                         lastShiftMillis = now
                     }
+                    KeyboardAction.HoldShift -> runtime = runtime.copy(shiftMode = runtime.shiftMode.whileHeld())
+                    KeyboardAction.ReleaseShift -> runtime = runtime.copy(shiftMode = runtime.shiftMode.afterHold())
                     is KeyboardAction.SwitchState -> runtime = KeyboardRuntimeState.fromKeyboardState(action.newState)
                     KeyboardAction.Enter -> finish()
                     else -> Unit

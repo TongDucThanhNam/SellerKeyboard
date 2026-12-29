@@ -2,6 +2,7 @@ package com.terasumi.sellerkeyboard.ime
 
 import android.view.KeyEvent
 import android.view.inputmethod.InputConnection
+import com.terasumi.sellerkeyboard.ime.CursorTrack.Companion.withoutHalfCharacter
 
 class InputConnectionOps(
     private val connectionProvider: () -> ImeConnection?
@@ -123,6 +124,11 @@ class InputConnectionOps(
         return connectionProvider()?.setSelection(position, position) ?: false
     }
 
+    fun select(start: Int, end: Int): Boolean {
+        if (start < 0 || end < start) return false
+        return connectionProvider()?.setSelection(start, end) ?: false
+    }
+
     fun insertAt(position: Int, text: CharSequence): Boolean {
         if (position < 0 || text.isEmpty()) return false
         return batchEdit { connection ->
@@ -134,39 +140,9 @@ class InputConnectionOps(
     fun deleteWordBackward(): Boolean {
         val connection = connectionProvider() ?: return false
         if (!connection.getSelectedText(0).isNullOrEmpty()) return connection.commitText("", 1)
-        val text = connection.getTextBeforeCursor(GRAPHEME_LOOKBEHIND_UTF16, 0)
+        val text = connection.getTextBeforeCursor(GRAPHEME_LOOKBEHIND_UTF16, 0)?.withoutHalfCharacter()
         if (text.isNullOrEmpty()) return false
-        val wordEnd = text.indexOfLast { !it.isWhitespace() } + 1
-        val wordStart = text.subSequence(0, wordEnd).indexOfLast(Char::isWhitespace) + 1
-        // A run longer than the lookbehind may start inside a surrogate pair.
-        val start = if (wordStart == 0 && Character.isLowSurrogate(text[0])) 1 else wordStart
-        return connection.deleteSurroundingText(text.length - start, 0)
-    }
-
-    fun previewDeleteBackward(
-        graphemeCount: Int,
-        cursorPosition: Int,
-        textBeforeCursor: CharSequence? = null
-    ): Boolean {
-        if (graphemeCount <= 0 || cursorPosition < 0) return false
-        val connection = connectionProvider() ?: return false
-        val text = textBeforeCursor
-            ?: connection.getTextBeforeCursor(DELETE_PREVIEW_LOOKBEHIND_UTF16, 0)
-            ?: return false
-        var remaining = text
-        var utf16Length = 0
-        repeat(graphemeCount) {
-            if (remaining.isEmpty()) return@repeat
-            val clusterLength = GraphemeDeletion.previousClusterUtf16Length(remaining)
-            if (clusterLength <= 0) return@repeat
-            utf16Length += clusterLength
-            remaining = remaining.subSequence(0, remaining.length - clusterLength)
-        }
-        if (utf16Length <= 0) return false
-        return connection.setSelection(
-            (cursorPosition - utf16Length).coerceAtLeast(0),
-            cursorPosition
-        )
+        return connection.deleteSurroundingText(text.length - CursorTrack.previousWordStart(text), 0)
     }
 
     fun restoreCursor(position: Int): Boolean = moveCursorTo(position)
@@ -193,7 +169,6 @@ class InputConnectionOps(
         private const val IME_ACTION_UNSPECIFIED = 0
         private const val IME_ACTION_NONE = 1
         private const val GRAPHEME_LOOKBEHIND_UTF16 = 64
-        private const val DELETE_PREVIEW_LOOKBEHIND_UTF16 = 256
 
         fun fromInputConnection(
             tracker: EditorTextTracker = EditorTextTracker(),

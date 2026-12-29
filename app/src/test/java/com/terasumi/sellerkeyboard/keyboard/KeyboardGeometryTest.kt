@@ -55,6 +55,26 @@ class KeyboardGeometryTest {
     }
 
     @Test
+    fun theGapBelowAKey_belongsToThatKey() {
+        val geometry = geometryFor(InputType.TYPE_CLASS_TEXT, bottomMargin = 30f)
+        geometry.rows.forEach { row ->
+            row.forEach { bounds ->
+                val visual = bounds.visual
+                val points = listOf(
+                    Offset(visual.center.x, visual.top),
+                    Offset(visual.center.x, visual.bottom),
+                    Offset(visual.center.x, visual.bottom + GAP - 1f)
+                )
+                points.forEach { assertEquals(bounds.key, geometry.keyAt(it)?.key) }
+            }
+        }
+        val space = geometry.keys.first { it.key.role == KeyboardKeyRole.SPACE }
+        assertEquals(space.key, geometry.keyAt(Offset(space.visual.center.x, geometry.height - 1f))?.key)
+        assertEquals(geometryFor(InputType.TYPE_CLASS_TEXT).height + 30f, geometry.height, 0.01f)
+        assertEquals(4 * ROW + NUMBER_ROW - GAP / 2f, space.visual.bottom, 0.01f)
+    }
+
+    @Test
     fun numberRow_isAddedOnTopWithItsOwnHeight() {
         val without = geometryFor(InputType.TYPE_CLASS_TEXT, includeNumberRow = false)
         val with = geometryFor(InputType.TYPE_CLASS_TEXT, includeNumberRow = true)
@@ -70,14 +90,19 @@ class KeyboardGeometryTest {
         assertEquals("q", visibleRows(rows, isLandscape = true).first().first().label)
     }
 
-    private fun geometryFor(inputType: Int, includeNumberRow: Boolean = true) = KeyboardGeometry.resolve(
+    private fun geometryFor(
+        inputType: Int,
+        includeNumberRow: Boolean = true,
+        bottomMargin: Float = 0f
+    ) = KeyboardGeometry.resolve(
         KeyboardLayoutResolver.resolve(session(inputType), KeyboardState.NOCAPS, includeNumberRow).rows,
         KeyboardDimensions(
             width = WIDTH,
             rowPitch = ROW,
             numberRowPitch = NUMBER_ROW,
             horizontalGap = GAP,
-            verticalGap = GAP
+            verticalGap = GAP,
+            bottomMargin = bottomMargin
         )
     )
 

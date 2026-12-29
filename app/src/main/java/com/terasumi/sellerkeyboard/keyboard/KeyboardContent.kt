@@ -31,7 +31,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.terasumi.sellerkeyboard.R
+import com.terasumi.sellerkeyboard.feedback.FeedbackKind
 import com.terasumi.sellerkeyboard.ime.ActiveImeSurface
+import com.terasumi.sellerkeyboard.ime.CursorTrack
 import com.terasumi.sellerkeyboard.ime.EditorSession
 import com.terasumi.sellerkeyboard.ime.acceptsPictures
 import com.terasumi.sellerkeyboard.ime.policy
@@ -78,7 +80,7 @@ internal fun KeyboardContent(host: KeyboardHost) {
                 .fillMaxWidth()
                 .background(colors.keyboardBackground)
                 .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
-                .padding(bottom = imeBottomPadding(navigationBarHeight()))
+                .padding(bottom = imeBottomPadding(navigationBarHeight()) - keyTouchMargin(navigationBarHeight()))
         ) {
             KeyboardStrip(
                 host = host,
@@ -142,7 +144,7 @@ internal fun KeyboardContent(host: KeyboardHost) {
                 val style = keyStyle(host.preferences, colors, isLandscape)
                 val hasNumberRow = host.preferences.numberRow && !isLandscape
                 val typing = remember(host, style, host.isVietnameseOn, hasNumberRow, shown.entry) {
-                    InImeTyping(style, host.isVietnameseOn, hasNumberRow, host::playKeyFeedback, shown.entry)
+                    InImeTyping(style, host.isVietnameseOn, hasNumberRow, { host.playKeyFeedback(it) }, shown.entry)
                 }
                 CompositionLocalProvider(LocalInImeTyping provides typing) {
                     Panel(host, replyLibrary, colors, isLandscape, shown, onStartVoice = ::startVoice)
@@ -210,8 +212,11 @@ private fun Keys(host: KeyboardHost, colors: KeyboardColors, isLandscape: Boolea
     val preferences = host.preferences
     val input = remember(host) {
         object : KeyboardKeyInput {
-            override fun beginCursorGesture(): Int = host.input.beginCursorGesture()
-            override fun onKeyDown() = host.playKeyFeedback()
+            override fun beginCursorDrag(): CursorTrack? = host.input.beginCursorDrag()
+            override fun beginDeleteDrag(): CursorTrack? = host.input.beginDeleteDrag()
+            override fun onFeedback(kind: FeedbackKind) {
+                if (kind != FeedbackKind.REPEATED_DELETE || host.input.canDelete) host.playKeyFeedback(kind)
+            }
             override fun onToggleLanguage() = host.toggleVietnamese()
             override fun onSwitchKeyboard() = host.switchKeyboard()
             override fun onAction(action: KeyboardAction) {
@@ -230,7 +235,10 @@ private fun Keys(host: KeyboardHost, colors: KeyboardColors, isLandscape: Boolea
         rows = { rows.value },
         isCapsLockOn = { host.runtime.shiftMode == ShiftMode.CAPS_LOCK },
         style = keyStyle(preferences, colors, isLandscape)
-            .copy(offersKeyboardSwitch = host.offersKeyboardSwitch),
+            .copy(
+                offersKeyboardSwitch = host.offersKeyboardSwitch,
+                bottomMargin = keyTouchMargin(navigationBarHeight())
+            ),
         spaceBar = spaceBarLabel(host.session, host.isVietnameseOn, stringResource(R.string.vietnamese_input)),
         input = input,
         isShown = isShown
@@ -245,7 +253,8 @@ private fun keyStyle(preferences: KeyboardPreferences, colors: KeyboardColors, i
         showBorders = preferences.keyBorders,
         showSymbolHints = preferences.symbolHints,
         heightPreset = preferences.heightPreset,
-        oneHandedSide = preferences.oneHandedSide
+        oneHandedSide = preferences.oneHandedSide,
+        holdMillis = preferences.holdMillis
     )
 
 internal fun spaceBarLabel(
@@ -374,6 +383,13 @@ internal fun imeBottomPadding(navigationBarHeight: Dp): Dp = when {
     navigationBarHeight < IME_BAR_HEIGHT -> IME_BAR_HEIGHT
     else -> navigationBarHeight
 }
+
+/**
+ * The part of [imeBottomPadding] whose touches count for the row above it: a thumb lands low on the
+ * space bar. The buttons of the system lie on top and take their own touches first.
+ */
+internal fun keyTouchMargin(navigationBarHeight: Dp): Dp =
+    if (navigationBarHeight < IME_BAR_HEIGHT) minOf(8.dp, imeBottomPadding(navigationBarHeight)) else 0.dp
 
 private val IME_BAR_HEIGHT = 48.dp
 

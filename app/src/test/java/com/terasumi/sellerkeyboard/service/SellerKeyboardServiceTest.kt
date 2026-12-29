@@ -144,6 +144,33 @@ class SellerKeyboardServiceTest {
     }
 
     @Test
+    fun swipingLeftOnDelete_takesWholeWords() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
+        ime.type("shop con size")
+        ime.touch(hasContentDescription("Delete")) {
+            down(center)
+            repeat(5) { moveBy(Offset(-10.dp.toPx(), 0f)) }
+        }
+        ime.deliverSelection()
+        assertEquals(5 to 13, ime.editor.selectionStart to ime.editor.selectionEnd)
+        ime.touch(hasContentDescription("Delete")) { up() }
+        ime.deliverSelection()
+        assertEquals("shop ", ime.text)
+    }
+
+    @Test
+    fun aTouchJustBelowTheSpaceBar_isASpace() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
+        ime.type("a")
+        ime.touch(hasDescriptionPrefix("Space")) {
+            down(Offset(centerX, height - 1f))
+            up()
+        }
+        ime.deliverSelection()
+        assertEquals("a ", ime.text)
+    }
+
+    @Test
     fun panels_typeIntoTheirOwnFieldNotIntoTheApp() {
         val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
         ime.open(ActiveImeSurface.REPLIES)

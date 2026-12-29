@@ -27,9 +27,14 @@ data class KeyboardPreferences(
     val modernTonePlacement: Boolean = false,
     val doubleSpacePeriod: Boolean = true,
     /** Small symbols on the letter keys, typed by holding the key. */
-    val symbolHints: Boolean = true
+    val symbolHints: Boolean = true,
+    /** How long a key is held before it offers its other characters. */
+    val holdMillis: Int = DEFAULT_HOLD_MILLIS
 ) {
     companion object {
+        const val DEFAULT_HOLD_MILLIS = 300
+        val HOLD_MILLIS = 150..600
+
         val DEFAULT_TOOLBAR_ORDER = listOf(
             "replies", "products", "clipboard", "calculator",
             "translate", "voice", "emoji", "settings"

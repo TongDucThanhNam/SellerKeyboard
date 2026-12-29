@@ -3,14 +3,17 @@ package com.terasumi.sellerkeyboard.keyboard
 sealed class KeyboardAction {
     data class KeyPress(val key: String) : KeyboardAction()
     object Shift : KeyboardAction()
+
+    /** Another key is typed while a finger stays on Shift; [ReleaseShift] follows when it lifts. */
+    object HoldShift : KeyboardAction()
+    object ReleaseShift : KeyboardAction()
     object Delete : KeyboardAction()
     object Space : KeyboardAction()
     object Enter : KeyboardAction()
     data class MoveCursorTo(val position: Int) : KeyboardAction()
-    data class PreviewDeleteBackward(
-        val graphemeCount: Int,
-        val cursorPosition: Int
-    ) : KeyboardAction()
+
+    /** Selects what a delete drag would take away, from [start] to where it began. */
+    data class PreviewDelete(val start: Int, val end: Int) : KeyboardAction()
     data class RestoreCursor(val position: Int) : KeyboardAction()
 
     object DeleteWord : KeyboardAction()

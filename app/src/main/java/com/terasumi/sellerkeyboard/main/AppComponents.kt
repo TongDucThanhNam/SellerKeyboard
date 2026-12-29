@@ -278,17 +278,28 @@ internal fun SliderRow(
     title: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
+    valueLabel: (Float) -> String,
     onChange: (Float) -> Unit
 ) {
     var position by remember(value) { mutableFloatStateOf(value) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = valueLabel(position),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Slider(
             value = position,
             onValueChange = { position = it },
             onValueChangeFinished = { onChange(position) },
             valueRange = range,
-            modifier = Modifier.semantics { contentDescription = title }
+            modifier = Modifier.semantics {
+                contentDescription = title
+                stateDescription = valueLabel(position)
+            }
         )
     }
 }

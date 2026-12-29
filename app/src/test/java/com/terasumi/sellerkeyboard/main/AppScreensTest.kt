@@ -3,6 +3,7 @@ package com.terasumi.sellerkeyboard.main
 import SnippetsDao
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
@@ -166,9 +168,14 @@ class AppScreensTest {
         tap(R.string.settings_modern_tone)
         tap(R.string.language_vietnamese)
         tap(R.string.settings_double_space)
+        rule.onNodeWithContentDescription(string(R.string.settings_hold))
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(412f) }
+        rule.waitForIdle()
         tap(R.string.settings_symbol_hints)
         tap(R.string.settings_clipboard_history)
 
+        assertEquals(410, settings.holdMillis)
         assertTrue(settings.modernTonePlacement)
         assertEquals(KeyboardLanguageMode.VIETNAMESE, settings.languageMode)
         assertFalse(settings.doubleSpacePeriod)

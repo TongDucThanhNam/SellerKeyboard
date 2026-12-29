@@ -1,6 +1,6 @@
 # Keyboard Behavior Specification
 
-Status: foundation specification, 2026-07-11; updated for the rewritten typing core and key surface, 2026-12-28, and for the editor contract, 2026-12-29
+Status: foundation specification, 2026-07-11; updated for the rewritten typing core and key surface, 2026-12-28, and for the editor contract and the feel of the keys, 2026-12-29
 
 This document defines semantic behavior independently from labels and composable layout. Numeric gesture values remain product estimates until measured on the reference device.
 
@@ -27,7 +27,7 @@ A connected keyboard types Telex as well. Only letters pass through the keyboard
 
 ## Shift state machine
 
-States are `Lowercase`, `OneShotShift`, and `CapsLock`. Layout/surface selection is separate from Shift.
+States are `Lowercase`, `OneShotShift`, `HeldShift`, and `CapsLock`. Layout/surface selection is separate from Shift.
 
 | Current state | Event | Next state | Effect |
 |---|---|---|---|
@@ -35,6 +35,8 @@ States are `Lowercase`, `OneShotShift`, and `CapsLock`. Layout/surface selection
 | OneShotShift | Shift tap within system double-tap timeout | CapsLock | Render uppercase; expose locked state |
 | OneShotShift | Shift tap after timeout | Lowercase | Render lowercase |
 | CapsLock | Shift tap | Lowercase | Unlock |
+| OneShotShift | A letter goes down while a finger stays on Shift | HeldShift | Uppercase for every letter until that finger lifts |
+| HeldShift | The finger on Shift lifts | Lowercase, or OneShotShift where a sentence begins | None |
 | OneShotShift | Commit alphabetic code point | Auto caps evaluation | Commit uppercase and recompute cursor caps mode |
 | OneShotShift | Space, delete, cursor move, layout switch, tool open | OneShotShift unless editor caps reconciliation supersedes it | Non-letter actions do not consume the state |
 | Any | New/restarted editor | Editor-derived state | Seed from `initialCapsMode`, field policy, then cursor caps mode |
@@ -68,11 +70,32 @@ Actions `GO`, `SEARCH`, `SEND`, `NEXT`, `PREVIOUS`, and `DONE` call the matching
 
 Deletion order is: active selection, composing token/cluster, preceding grapheme cluster, preceding Unicode code point as documented fallback. Never split a surrogate pair. ZWJ sequences, variation selectors, regional-indicator flags, skin tones, and combining marks are corpus cases.
 
-Backspace repeat starts after 400 ms and deletes a character every 50 ms; after 18 characters it deletes a word every 140 ms [estimates pending same-device comparison]. It stops on up, cancel, session change, pointer-policy exit, input-view finish, or service destruction. Haptic/sound feedback is emitted once per accepted deletion, never for a canceled gesture.
+Backspace repeat starts after 400 ms and deletes a character every 50 ms; after 18 characters it deletes a word every 140 ms [estimates pending same-device comparison]. It stops on up, cancel, session change, pointer-policy exit, input-view finish, or service destruction.
 
-Backspace swipe-left previews a progressively larger selection and commits only on release. Space drag moves the cursor without inserting a space after touch slop is crossed. Velocity never bypasses the distance threshold. Pointer exit or multi-pointer input cancels the gesture; if cursor preview already moved, cancellation restores the original cursor before ending. Thresholds must be density-aware and covered by deterministic gesture tests before device tuning.
+Sliding left on Backspace selects word by word, one more for every 24 dp, and deletes the selection when the finger lifts. Sliding on Space moves the cursor by one visible character for every 11 dp and never stops inside an emoji. The slide begins after 24 dp on Backspace and 18 dp on Space: a tap that slips less than that is still a tap. The text around the cursor is read once, when the slide begins. At either end of the text the cursor stops, and it comes back as soon as the finger turns around. Velocity never bypasses the distance threshold. A second finger, or a gesture that the system takes away, cancels the slide and puts the cursor back.
 
-Typing keys accept overlapping fingers: when a second finger goes down before the first is up, the first key is committed at once, so letters keep the order in which they were touched. Holding a letter for 280 ms opens its alternatives; sliding selects one and lifting inserts it. Holding Space for the platform long-press timeout switches the language when the finger lifts. Holding the emoji key does the same with the list of keyboards, where the device has others; a small globe on the key says so. Whether a touch was a tap or a hold follows from the times of the touch itself: a phone that stalls while a finger lifts must not turn a letter into its symbol. Shift acts as soon as it is touched, so it applies to the very next key.
+Typing keys accept overlapping fingers: when a second finger goes down before the first is up, the first key is committed at once, so letters keep the order in which they were touched. Holding a letter for 300 ms (a setting, from 150 to 600 ms) opens its alternatives; sliding selects one, lifting inserts it, and sliding far below the key leaves without typing. Holding Space for the platform long-press timeout switches the language when the finger lifts; where there is only one language it is a plain Space however long it takes. Holding the emoji key does the same with the list of keyboards, where the device has others; a small globe on the key says so. Whether a touch was a tap or a hold follows from the times of the touch itself: a phone that stalls while a finger lifts must not turn a letter into its symbol.
+
+Shift acts as soon as it is touched, so it applies to the very next key. Keeping a finger on `?123` while another types symbols goes back to the letters when it lifts. A quick tap whose finger lifts before the first symbol is typed stays on the symbols.
+
+Touch areas cover the whole surface. The gap below a key belongs to that key, and so do the 8 dp below the last row, where the navigation bar leaves room for them.
+
+## How keys feel
+
+Feedback is given when the finger lands, not when the letter appears, on a thread of its own.
+
+| What happens | Vibration | Sound, if on |
+|---|---|---|
+| A key goes down | Click | Key, Space, Delete or Return of the phone |
+| A held Backspace deletes again | Light tick each time, none once the text is empty | Delete |
+| A key is held long enough for its second job | Click | None |
+| A slide reaches the next character, word or alternative | Light tick | None |
+
+The vibration is the best the motor offers: the clicks and ticks made for the phone at the chosen strength (Android 11), else the predefined ones in three strengths, else the motor switched on for at most 20 ms. It is marked as touch feedback, so it follows the phone's own setting for that. Moving the sliders for strength and volume plays a sample.
+
+A pressed key is highlighted and shows its letter above it, one for each finger. After the finger lifts, the highlight fades for 110 ms; the letter stays for 50 ms and fades for 60 ms. The next key never waits for that. All of it happens while drawing, without composing anything again.
+
+## Spaces and punctuation
 
 When the setting is on, a second Space after a word turns the first into a full stop, and an immediate Backspace takes that back.
 
@@ -81,6 +104,8 @@ When the setting is on, a second Space after a word turns the first into a full 
 Context-strip priority is sensitive suppression, inline autofill, editor completion, explicit seller workflow, text candidates, clipboard suggestion, then explicit-source seller-topic suggestion. Provider changes never alter keyboard height.
 
 Suggestions match by letters first and by marks second: `k` can offer `không`, and a word typed with a mark is never answered with a word that contradicts it. Missing letters lower the score. A suggestion replaces typed text only when the user taps it. What it replaces is the word at the cursor at that moment, not the one it was computed for: the strip can be a letter behind fast typing. The same holds for a reply offered for a typed `/shortcut`.
+
+A tapped suggestion brings a space along. Punctuation typed next goes in front of that space (`recommend, `), and a Space typed next is not added to it.
 
 The keyboard never corrects a word by itself, and Space only adds a space.
 

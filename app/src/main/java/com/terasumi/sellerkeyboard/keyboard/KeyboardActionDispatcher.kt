@@ -38,9 +38,6 @@ internal class KeyboardActionDispatcher(
     /** True right after a picked candidate brought its own trailing space. */
     private var hasAutomaticSpace = false
 
-    /** Text in front of the cursor when a delete drag began. */
-    private var deletePreviewText: CharSequence? = null
-
     fun dispatch(
         action: KeyboardAction,
         keyboardState: KeyboardState,
@@ -63,7 +60,7 @@ internal class KeyboardActionDispatcher(
         lastShiftTapTime: Long
     ): KeyboardRuntimeDispatchResult {
         if (action !is KeyboardAction.MoveCursorTo &&
-            action !is KeyboardAction.PreviewDeleteBackward &&
+            action !is KeyboardAction.PreviewDelete &&
             action !is KeyboardAction.RestoreCursor) {
             performHaptic()
         }
@@ -76,8 +73,6 @@ internal class KeyboardActionDispatcher(
             hasAutomaticSpace = false
             lastSpaceTime = NEVER
         }
-
-        if (action !is KeyboardAction.PreviewDeleteBackward) deletePreviewText = null
 
         if (action !is KeyboardAction.Delete) {
             replacementUndoTracker.clear()
@@ -100,7 +95,8 @@ internal class KeyboardActionDispatcher(
 
                 commitTelexComposingIfEnabled()
                 if (followsAutomaticSpace && action.key in ATTACHES_TO_PREVIOUS_WORD) {
-                    inputConnectionOps.replaceBeforeCursor(1, action.key)
+                    // The space moves behind the punctuation, where the next word needs it.
+                    hasAutomaticSpace = inputConnectionOps.replaceBeforeCursor(1, action.key + " ")
                 } else {
                     inputConnectionOps.commitText(action.key)
                 }
@@ -124,8 +120,8 @@ internal class KeyboardActionDispatcher(
             KeyboardAction.Space -> {
                 val committedWord = commitTelexComposingIfEnabled()
                 when {
-                    // The candidate already typed this space.
-                    followsAutomaticSpace -> Unit
+                    // The candidate already typed this space; a second one can still end the sentence.
+                    followsAutomaticSpace -> lastSpaceTime = nowMillis()
                     !committedWord && isDoubleSpace(previousSpaceTime) -> endSentence()
                     else -> {
                         inputConnectionOps.commitText(" ")
@@ -152,17 +148,9 @@ internal class KeyboardActionDispatcher(
                 inputConnectionOps.moveCursorTo(action.position)
             }
 
-            is KeyboardAction.PreviewDeleteBackward -> {
+            is KeyboardAction.PreviewDelete -> {
                 commitTelexComposingIfEnabled()
-                // Growing the selection moves its start, so the text is only read once.
-                val text = deletePreviewText ?: inputConnectionOps
-                    .getTextBeforeCursor(DELETE_PREVIEW_LOOKBEHIND)
-                    ?.also { deletePreviewText = it }
-                inputConnectionOps.previewDeleteBackward(
-                    graphemeCount = action.graphemeCount,
-                    cursorPosition = action.cursorPosition,
-                    textBeforeCursor = text
-                )
+                inputConnectionOps.select(action.start, action.end)
             }
 
             is KeyboardAction.RestoreCursor -> {
@@ -238,6 +226,9 @@ internal class KeyboardActionDispatcher(
                 )
                 nextLastShiftTapTime = now
             }
+
+            KeyboardAction.HoldShift -> nextState = state.copy(shiftMode = state.shiftMode.whileHeld())
+            KeyboardAction.ReleaseShift -> nextState = state.copy(shiftMode = state.shiftMode.afterHold())
 
             is KeyboardAction.SwitchState -> {
                 if (action.newState == KeyboardState.NUMBERS || action.newState == KeyboardState.SYMBOLS) {
@@ -319,7 +310,11 @@ internal class KeyboardActionDispatcher(
     }
 
     private fun KeyboardAction.changesText(): Boolean = when (this) {
-        KeyboardAction.Shift, KeyboardAction.OpenEmoji, is KeyboardAction.SwitchState -> false
+        KeyboardAction.Shift,
+        KeyboardAction.HoldShift,
+        KeyboardAction.ReleaseShift,
+        KeyboardAction.OpenEmoji,
+        is KeyboardAction.SwitchState -> false
         else -> true
     }
 
@@ -346,7 +341,6 @@ internal class KeyboardActionDispatcher(
         const val NEVER = -1L
         const val DOUBLE_SPACE_TIMEOUT_MS = 1_100L
         const val MAX_RESUMED_WORD = 10
-        const val DELETE_PREVIEW_LOOKBEHIND = 256
         val ATTACHES_TO_PREVIOUS_WORD = setOf(".", ",", "!", "?", ":", ";", ")", "…")
     }
 }

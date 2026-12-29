@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.terasumi.sellerkeyboard.HomeActivity
 import com.terasumi.sellerkeyboard.autofill.InlineAutofillController
 import com.terasumi.sellerkeyboard.clipboard.ClipboardRepository
+import com.terasumi.sellerkeyboard.feedback.FeedbackKind
 import com.terasumi.sellerkeyboard.ime.ActiveImeSurface
 import com.terasumi.sellerkeyboard.ime.ContextStripSource
 import com.terasumi.sellerkeyboard.autofill.EditorCompletionController
@@ -58,7 +59,7 @@ internal interface KeyboardHost {
 
     /** Opens Android's list of keyboards. */
     fun switchKeyboard()
-    fun playKeyFeedback()
+    fun playKeyFeedback(kind: FeedbackKind = FeedbackKind.KEY)
     fun showSurface(surface: ActiveImeSurface)
     fun reportStripSource(source: ContextStripSource)
     fun commitCompletion(item: EditorCompletionItem)
@@ -108,7 +109,7 @@ internal class PreviewKeyboardHost(private val context: Context) : KeyboardHost 
 
     override fun toggleVietnamese() = Unit
     override fun switchKeyboard() = Unit
-    override fun playKeyFeedback() = Unit
+    override fun playKeyFeedback(kind: FeedbackKind) = Unit
     override fun showSurface(surface: ActiveImeSurface) {
         session = session.copy(activeSurface = surface)
     }
