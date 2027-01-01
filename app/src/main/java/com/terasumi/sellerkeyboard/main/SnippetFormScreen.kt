@@ -330,9 +330,15 @@ private suspend fun loadPicture(context: Context, link: String, maxSide: Int): B
             .get()
     }
 
-/** Snippets keep plain paths. */
-private fun pictureLink(stored: String): String =
-    if (stored.toUri().scheme.isNullOrEmpty()) Uri.fromFile(File(stored)).toString() else stored
+/**
+ * Snippets keep plain paths. Unlike the text of [Uri.fromFile], this link can also be read back
+ * when the path starts with a drive letter, as it does in unit tests on Windows.
+ */
+private fun pictureLink(stored: String): String {
+    val file = File(stored)
+    if (!file.isAbsolute && !stored.toUri().scheme.isNullOrEmpty()) return stored
+    return Uri.Builder().scheme("file").authority("").path(file.absolutePath).build().toString()
+}
 
 private const val MAX_TITLE_LENGTH = 50
 private const val MAX_CONTENT_LENGTH = 1000

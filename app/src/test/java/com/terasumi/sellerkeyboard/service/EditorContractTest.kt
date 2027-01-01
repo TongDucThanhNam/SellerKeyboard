@@ -130,7 +130,7 @@ class EditorContractTest {
 
     private fun insertBrokenPicture(ime: ImeHarness) {
         val broken = File(ime.service.cacheDir, "broken.jpg").apply { writeText("no picture") }
-        rule.runOnUiThread { ime.service.doCommitTestContent("file://${broken.path}", "caption") }
+        rule.runOnUiThread { ime.service.doCommitTestContent("file://${broken.toURI().path}", "caption") }
     }
 
     /** Glide decodes on its own threads and answers on the main one. */

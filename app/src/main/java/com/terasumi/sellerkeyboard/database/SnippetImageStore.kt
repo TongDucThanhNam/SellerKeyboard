@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import com.google.gson.Gson
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -52,7 +53,7 @@ class SnippetImageStore(context: Context) {
     private fun moveOutOfCache(database: SQLiteDatabase) {
         val references = references(database)
         pictures(cacheDirectory)
-            .filter { picture -> references.any { picture.absolutePath in it } }
+            .filter { picture -> references.any { pathInJson(picture) in it } }
             .forEach { cached ->
                 val kept = cached.copyTo(File(directory, cached.name), overwrite = true)
                 database.beginTransaction()
@@ -60,7 +61,7 @@ class SnippetImageStore(context: Context) {
                     REFERENCE_COLUMNS.forEach { (table, column) ->
                         database.execSQL(
                             "UPDATE $table SET $column = REPLACE($column, ?, ?)",
-                            arrayOf(cached.absolutePath, kept.absolutePath)
+                            arrayOf(pathInJson(cached), pathInJson(kept))
                         )
                     }
                     database.setTransactionSuccessful()
@@ -70,6 +71,9 @@ class SnippetImageStore(context: Context) {
                 cached.delete()
             }
     }
+
+    /** The columns hold JSON, which escapes some characters, such as the backslashes of a Windows path. */
+    private fun pathInJson(file: File): String = Gson().toJson(file.absolutePath).removeSurrounding("\"")
 
     private fun references(database: SQLiteDatabase): List<String> =
         REFERENCE_COLUMNS.flatMap { (table, column) ->
