@@ -1,30 +1,32 @@
 <div align="center">
 
-<img src="images/logo.png" alt="Seller Keyboard logo" width="96" height="96">
+<img src="images/logo.png" alt="Eragear Keyboard Copilot logo" width="96" height="96">
 
-# Seller Keyboard
+# Eragear Keyboard Copilot
 
 ### The Android keyboard for people who sell in chat
 
 **Type Vietnamese and English, and insert saved replies, product details, prices and pictures without leaving the conversation. What you type stays on the phone, and nothing is ever sent for you.**
 
+[![Google Play](https://img.shields.io/badge/Google%20Play-install-01875f)](https://play.google.com/store/apps/details?id=com.terasumi.sellerkeyboard)
+[![Release](https://img.shields.io/github/v/release/TongDucThanhNam/ekc?label=release&color=555)](https://github.com/TongDucThanhNam/ekc/releases/latest)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#where-it-runs)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)](#contributing)
 [![Languages](https://img.shields.io/badge/typing-Ti%E1%BA%BFng%20Vi%E1%BB%87t%20%7C%20English-257de0)](#features)
 [![License](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
-[Quick start](#quick-start) · [Why Seller Keyboard](#why-seller-keyboard) · [Features](#features) · [Benchmark](#benchmark) · [FAQ](#faq) · [Docs](#documentation)
+[**Get it on Google Play**](https://play.google.com/store/apps/details?id=com.terasumi.sellerkeyboard) · [Why this keyboard](#why-this-keyboard) · [Build it](#quick-start) · [Features](#features) · [Benchmark](#benchmark) · [FAQ](#faq) · [Docs](#documentation)
 
 <img src="images/readme/typing.png" alt="Typing Vietnamese with Telex, with word suggestions above the keys" width="200">
 <img src="images/readme/replies.png" alt="Saved replies opened inside the keyboard" width="200">
 <img src="images/readme/calculator.png" alt="The seller calculator inside the keyboard" width="200">
 <img src="images/readme/home.png" alt="The home screen of the app" width="200">
 
-<sub>On the phone the app is called <strong>Eragear Keyboard Copilot</strong>, the new name of Seller Keyboard.</sub>
+<sub>Formerly <strong>Seller Keyboard</strong>. Same app, new name: updating keeps your saved replies.</sub>
 
 </div>
 
-## Why Seller Keyboard?
+## Why this keyboard?
 
 - **Answers are one tap away.** Write a reply once, then insert it from the keyboard or by typing its `/shortcut`. Blanks such as `{{name}}` are filled in before the text reaches the chat, so a half-finished template never goes out.
 - **Made for Vietnamese.** Telex works on the whole word, so tone and mark keys may come anywhere after the vowel (`tieengs` and `tiengse` both give `tiếng`). English words mixed into a Vietnamese sentence stay as you typed them.
@@ -52,14 +54,22 @@
 | Voice typing | A speech recognition service on the phone, and the microphone permission |
 | Inline password-manager suggestions | Android 11 or newer, and a password manager that supports them |
 
+## Get the app
+
+**[Install it from Google Play](https://play.google.com/store/apps/details?id=com.terasumi.sellerkeyboard)**, which also keeps it up to date. The [latest release](https://github.com/TongDucThanhNam/ekc/releases/latest) has the same build as an APK, signed by Google Play, for phones without the Play Store.
+
+Open the app once. It walks you through turning the keyboard on, switching to it and writing your first reply.
+
 ## Quick start
+
+This part is for building the app yourself.
 
 ### Set up with your AI agent
 
 Paste this into Claude Code, Codex, Cursor or any coding agent, in the folder where you want the project:
 
 ```text
-Set up https://github.com/TongDucThanhNam/SellerKeyboard for me: clone it with
+Set up https://github.com/TongDucThanhNam/ekc for me: clone it with
 `git clone -c core.longpaths=true`, read README.md and AGENTS.md, then run
 `.\scripts\setup-dev.ps1`. It only checks the machine and writes local.properties.
 If it reports a missing JDK or SDK package, tell me what you want to install and ask me first.
@@ -75,8 +85,8 @@ You need Git, JDK 17 and these Android SDK packages: `platform-tools`, `platform
 <summary><strong>Windows (PowerShell)</strong></summary>
 
 ```powershell
-git clone -c core.longpaths=true https://github.com/TongDucThanhNam/SellerKeyboard.git
-cd SellerKeyboard
+git clone -c core.longpaths=true https://github.com/TongDucThanhNam/ekc.git
+cd ekc
 .\scripts\setup-dev.ps1 -Verify
 ```
 
@@ -90,8 +100,8 @@ cd SellerKeyboard
 Point `ANDROID_HOME` at your Android SDK and `JAVA_HOME` at JDK 17. The setup script and the scripts in `scripts/` are written for Windows; the Gradle build does not need them.
 
 ```bash
-git clone https://github.com/TongDucThanhNam/SellerKeyboard.git
-cd SellerKeyboard
+git clone https://github.com/TongDucThanhNam/ekc.git
+cd ekc
 ./gradlew :app:assembleDebug :app:testDebugUnitTest
 ```
 
@@ -141,12 +151,19 @@ The app then walks you through the rest: enable the keyboard in Android's settin
 | Keyboard | Correct drafts | Median taps | Median time |
 | --- | ---: | ---: | ---: |
 | Gboard | 40/40 | 41 | 7.7 s |
-| Seller Keyboard, default | 40/40 | 41 | 7.3 s |
-| Seller Keyboard, with replies set up | 40/40 | **8** | **5.3 s** |
+| This keyboard, default | 40/40 | 41 | 7.3 s |
+| This keyboard, with replies set up | 40/40 | **8** | **5.3 s** |
 
 Read this as a count of steps, not as typing speed: a script tapped at a fixed pace, so no person and no physical phone was measured. The typing core has been rewritten since, and the comparison has not been repeated. Method: [seller workflow benchmark](docs/seller-workflow-benchmark.md).
 
 ## FAQ
+
+<details>
+<summary><strong>I used Seller Keyboard. Do I lose my replies?</strong></summary>
+
+No. It is the same app on Google Play, so the update keeps your saved replies and their pictures. The exceptions are the APKs of the 2024 GitHub releases and builds you made yourself. They are signed with a different key, so Android makes you remove them first, and their replies go with them. If the app has **Import and export replies** on its home screen, export them before you remove it.
+
+</details>
 
 <details>
 <summary><strong>Does it send what I type to a server?</strong></summary>
@@ -215,7 +232,7 @@ No. The Android app builds and runs without it. For work on the optional backup 
 
 ## Contributing
 
-Bug reports are most useful with the app you were typing in, your Android version and the exact keys you pressed: [open an issue](https://github.com/TongDucThanhNam/SellerKeyboard/issues). Pull requests are welcome; [AGENTS.md](AGENTS.md) has the project layout, code style and commit format.
+Bug reports are most useful with the app you were typing in, your Android version and the exact keys you pressed: [open an issue](https://github.com/TongDucThanhNam/ekc/issues). Pull requests are welcome; [AGENTS.md](AGENTS.md) has the project layout, code style and commit format.
 
 ```powershell
 .\gradlew.bat :app:assembleDebug              # debug APK
@@ -225,11 +242,11 @@ Bug reports are most useful with the app you were typing in, your Android versio
 .\gradlew.bat :app:connectedDebugAndroidTest  # needs a connected device or emulator
 ```
 
-Use the committed Gradle wrapper. The project stays on compile SDK 36, so some libraries are held back on purpose, with the reason next to the version in [`app/build.gradle.kts`](app/build.gradle.kts). Release builds are unsigned until you configure signing.
+Use the committed Gradle wrapper. The project stays on compile SDK 36, so some libraries are held back on purpose, with the reason next to the version in [`app/build.gradle.kts`](app/build.gradle.kts). Release builds are unsigned until you copy `keystore.properties.example` to `keystore.properties`, which Git ignores, and fill in your own key.
 
 Built with Kotlin, [Jetpack Compose](https://developer.android.com/compose), [ML Kit](https://developers.google.com/ml-kit/language/translation) and [Glide](https://github.com/bumptech/glide). It learned from Android's guides on [input methods](https://developer.android.com/develop/ui/views/touch-and-input/creating-input-method) and [image keyboards](https://developer.android.com/develop/ui/views/touch-and-input/image-keyboard), [Compose Keyboard IME](https://github.com/THEAccess/compose-keyboard-ime), [KeyboardApp](https://github.com/IBRUTALI/KeyboardApp), [Google Voice Typing integration](https://github.com/johnjamesmiller/google-voice-typing-integration) and the [Material 3 keyboard design](https://www.figma.com/design/kw9CGigo5HLvBg9EERw9cC/Android-Keyboard-%E2%80%93%C2%A0Material-3-UI-Kit-(Community)?node-id=14-10749&node-type=FRAME&t=SSti3FEp9NBVNxpe-0).
 
-Made by [Tống Đức Thành Nam](https://tongducthanhnam.id.vn): [X](https://twitter.com/tongducthanhnam) · [LinkedIn](https://linkedin.com/in/tong-duc-thanh-nam) · [email](mailto:tongducthanhnam@gmail.com). If Seller Keyboard saves you time, a ⭐ on GitHub helps other sellers find it.
+Made by [Tống Đức Thành Nam](https://tongducthanhnam.id.vn): [X](https://twitter.com/tongducthanhnam) · [LinkedIn](https://linkedin.com/in/tong-duc-thanh-nam) · [email](mailto:tongducthanhnam@gmail.com). If this keyboard saves you time, a ⭐ on GitHub helps other sellers find it.
 
 ## License
 

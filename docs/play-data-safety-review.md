@@ -2,7 +2,17 @@
 
 Review date: 2026-07-11
 
-Status: implementation-side review complete; Play Console declarations, published privacy-policy URL, voice-provider acceptance, and optional-sync product decision remain release-blocking external sign-off.
+Status: version 1.3.6 (26) was published to production on 2027-01-01 with the privacy-policy URL and the Data safety answers below. The open items at the end of this page still need an owner decision.
+
+## Submitted to Google Play on 2027-01-01
+
+| Data type | Collected | Shared | Required | Purpose |
+|---|---|---|---|---|
+| Voice or sound recordings | Yes | No | Optional | App functionality |
+| Diagnostics | Yes | No | Required | Analytics |
+| Device or other IDs | Yes | No | Required | Analytics |
+
+Data is encrypted in transit, the app has no accounts, and there is no data deletion request channel because nothing is kept on a server. Diagnostics and identifiers come from ML Kit. Review these answers whenever a library or network feature changes.
 
 Primary policy source: https://support.google.com/googleplay/android-developer/answer/10144311
 
@@ -48,11 +58,11 @@ Primary policy source: https://support.google.com/googleplay/android-developer/a
 
 ## Release sign-off still required
 
-1. Enter the URL of the [privacy policy](privacy-policy.md) in the Play listing. The app links to it from the keyboard settings.
-2. Reconcile the final build with the Play Console Data safety questionnaire.
+1. Done for 1.3.6: enter the URL of the [privacy policy](privacy-policy.md) in the Play listing. The app links to it from the keyboard settings.
+2. Done for 1.3.6: reconcile the final build with the Play Console Data safety questionnaire.
 3. Approve the current sync deferral or separately authorize a credentialed template-only sync design; decide production remote-image ownership/host policy.
 4. Record the remaining physical/independent network captures for production image hosts and optional sync; emulator exact-UID plus deterministic server captures now cover ordinary typing, clipboard, seller tools, local/remote image commit, deterministic voice result/error/cancel, real voice-provider start/cancel, and translation download/use.
-5. Declare ML Kit device/app information, identifiers, performance metrics, API configuration, input/output sizes, events/errors, and configured translation languages as required by the final Play Console questionnaire; Google states translation input/output itself stays on-device.
+5. Done for 1.3.6: declare ML Kit device/app information, identifiers, performance metrics, API configuration, input/output sizes, events/errors, and configured translation languages as required by the final Play Console questionnaire; Google states translation input/output itself stays on-device.
 6. Validate account/data deletion if optional sync ships.
 7. Obtain product/legal approval for the installed speech provider's possible network processing.
 
