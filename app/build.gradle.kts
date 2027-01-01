@@ -112,9 +112,10 @@ composeCompiler {
 }
 
 dependencies {
-    // The September 2026 BOM selects UI 1.12.1, which requires compileSdk 37.
+    // Compose 1.11 (BOM 2026.04.01 and later) loses calculator and panel taps in
+    // SellerKeyboardServiceTest, and 1.12 (BOM 2026.08.00) requires compileSdk 37.
     // Share the SDK-36-compatible BOM between production and instrumentation.
-    val composeBom = platform("androidx.compose:compose-bom:2026.02.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.03.01")
 
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("com.google.android.material:material:1.14.0")
@@ -130,7 +131,7 @@ dependencies {
     implementation("androidx.preference:preference-ktx:1.2.1")
     // Lifecycle 2.11 pulls Compose artifacts that require compileSdk 37.
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
-    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
@@ -145,11 +146,11 @@ dependencies {
     // Renders and touches the real Compose keyboard on the JVM, without a device.
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
-    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("org.robolectric:robolectric:4.16.1")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:rules:1.7.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
-    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.0")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.1")
     //Glide for image loading
     // Glide 5.0.9 (and its image codecs) require compileSdk 37.
     implementation("com.github.bumptech.glide:glide:4.16.0")
@@ -175,7 +176,7 @@ dependencies {
     add("upgradeFixtureImplementation", "androidx.compose.ui:ui-test-manifest")
     //Navigation compose
     // Navigation 2.10.x requires compileSdk 37; keep the current SDK 36 contract.
-    implementation("androidx.navigation:navigation-compose:2.9.7")
+    implementation("androidx.navigation:navigation-compose:2.9.8")
     //com.google.accompanist:accompanist-pager
     implementation("com.google.accompanist:accompanist-pager:0.36.0")
     //SQLite — using raw SQLiteOpenHelper (see database/DatabaseHelper.kt).

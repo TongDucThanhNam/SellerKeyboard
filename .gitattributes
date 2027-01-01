@@ -1,0 +1,6 @@
+# The app reads its word list byte by byte, so a CRLF checkout breaks English suggestions.
+app/src/main/assets/** text=auto eol=lf
+
+# Each script keeps the line endings its own shell needs.
+gradlew text eol=lf
+*.bat text eol=crlf

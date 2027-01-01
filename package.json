@@ -10,6 +10,6 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "convex": "^1.27.0"
+    "convex": "^1.52.0"
   }
 }
