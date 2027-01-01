@@ -29,8 +29,8 @@ android {
         applicationId = "com.terasumi.sellerkeyboard"
         minSdk = 26 // Android 8.0
         targetSdk = 36 // Android 14
-        versionCode = 25
-        versionName = "1.3.5"
+        versionCode = 26
+        versionName = "1.3.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
