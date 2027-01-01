@@ -130,7 +130,7 @@ The app then walks you through the rest: enable the keyboard in Android's settin
 | Voice typing | Speak, read the result, then insert or discard it | Your phone's speech service may use the network; the keyboard says when |
 | Suggestions | Vietnamese and English words, spelling corrections, your own words | Your words are stored on the phone only |
 | Keyboard per app | Own language, height, tools and reply pack for each app, or private mode | |
-| Look and feel | Light or dark theme, three heights, one-handed mode, number row, key borders, high contrast, sound and vibration | |
+| Look and feel | Keys with the size and spacing of Gboard, light or dark theme, three heights, one-handed mode, number row, symbols on the letter keys, key borders, high contrast, sound and vibration | Colors follow the wallpaper on Android 12 and later |
 
 **Not there yet:** glide typing, [handwriting](docs/handwriting-feasibility.md), GIFs and stickers, and languages other than Vietnamese and English. Code for a cloud backup of snippets exists, but it is switched off in the app.
 
