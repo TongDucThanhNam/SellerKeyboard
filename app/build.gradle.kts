@@ -124,6 +124,8 @@ dependencies {
     implementation("dev.convex:android-convexmobile:0.8.0@aar") {
         isTransitive = true
     }
+    // Convex 0.8.0 asks for JNA 5.14.0, whose x86_64 library does not support 16 KB pages.
+    implementation("net.java.dev.jna:jna:5.17.0@aar")
 
     // Serialization 1.9.x matches Kotlin 2.2; 1.12.x requires Kotlin 2.4.
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
