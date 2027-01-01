@@ -43,7 +43,7 @@ The app is made for people who sell online. It is not directed at children.
 
 ## Changes and contact
 
-Changes are published on this page, and its [history](https://github.com/TongDucThanhNam/SellerKeyboard/commits/main/docs/privacy-policy.md) shows every earlier version. For questions or requests about your data, open an [issue on GitHub](https://github.com/TongDucThanhNam/SellerKeyboard/issues), or write to the developer contact on the [Google Play page](https://play.google.com/store/apps/details?id=com.terasumi.sellerkeyboard). Issues are public, so please leave out personal details.
+Changes are published on this page, and its [history](https://github.com/TongDucThanhNam/ekc/commits/main/docs/privacy-policy.md) shows every earlier version. For questions or requests about your data, open an [issue on GitHub](https://github.com/TongDucThanhNam/ekc/issues), or write to the developer contact on the [Google Play page](https://play.google.com/store/apps/details?id=com.terasumi.sellerkeyboard). Issues are public, so please leave out personal details.
 
 ---
 
@@ -92,4 +92,4 @@ Chúng tôi không bán dữ liệu của bạn và không nhận được dữ 
 
 ## Thay đổi và liên hệ
 
-Mọi thay đổi được đăng ở trang này, và [lịch sử](https://github.com/TongDucThanhNam/SellerKeyboard/commits/main/docs/privacy-policy.md) lưu mọi bản trước. Nếu có câu hỏi hoặc yêu cầu về dữ liệu, hãy mở một [issue trên GitHub](https://github.com/TongDucThanhNam/SellerKeyboard/issues) hoặc dùng thông tin liên hệ của nhà phát triển trên [trang Google Play](https://play.google.com/store/apps/details?id=com.terasumi.sellerkeyboard). Issue là công khai, nên đừng ghi thông tin cá nhân.
+Mọi thay đổi được đăng ở trang này, và [lịch sử](https://github.com/TongDucThanhNam/ekc/commits/main/docs/privacy-policy.md) lưu mọi bản trước. Nếu có câu hỏi hoặc yêu cầu về dữ liệu, hãy mở một [issue trên GitHub](https://github.com/TongDucThanhNam/ekc/issues) hoặc dùng thông tin liên hệ của nhà phát triển trên [trang Google Play](https://play.google.com/store/apps/details?id=com.terasumi.sellerkeyboard). Issue là công khai, nên đừng ghi thông tin cá nhân.

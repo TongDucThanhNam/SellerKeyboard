@@ -457,7 +457,7 @@ internal fun heightChoices() = listOf(
 private val CLIPBOARD_DAYS = listOf(1, 7, 30, 0)
 
 internal const val PRIVACY_POLICY_URL =
-    "https://github.com/TongDucThanhNam/SellerKeyboard/blob/main/docs/privacy-policy.md"
+    "https://github.com/TongDucThanhNam/ekc/blob/main/docs/privacy-policy.md"
 
 private const val SETTINGS_TOOL = "settings"
 private const val WORD_SOURCE_NOTICE = "licenses/english_words.txt"
