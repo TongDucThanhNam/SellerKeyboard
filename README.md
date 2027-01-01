@@ -1,132 +1,78 @@
-<a id="readme-top"></a>
-
-[![Contributors][contributors-shield]][contributors-url]
-[![Forks][forks-shield]][forks-url]
-[![Stargazers][stars-shield]][stars-url]
-[![Issues][issues-shield]][issues-url]
-[![MIT License][license-shield]][license-url]
-[![LinkedIn][linkedin-shield]][linkedin-url]
-
-
-
-<!-- PROJECT LOGO -->
-<br />
 <div align="center">
-  <a href="https://github.com/tongducthanhnam">
-  <img src="./images/logo.png" alt="Logo" width="80" height="80" />
-  </a>
 
-<h3 align="center">Seller Keyboard</h3>
-  <p align="center">
-    A keyboard have template for seller can easy to use in chat with customer using clipboard and images (if editor support).
-    <br />
-    <a href="https://github.com/TongDucThanhNam/flutter_dice"><strong>Explore the docs »</strong></a>
-    <br />
-    <br />
-    <a href="https://github.com/TongDucThanhNam/flutter_dice">View Demo</a>
-    ·
-    <a href="https://github.com/TongDucThanhNam/flutter_dice/issues/new?labels=bug&template=bug-report---.md">Report Bug</a>
-    ·
-    <a href="https://github.com/TongDucThanhNam/flutter_dice/issues/new?labels=enhancement&template=feature-request---.md">Request Feature</a>
-  </p>
+<img src="images/logo.png" alt="Seller Keyboard logo" width="96" height="96">
+
+# Seller Keyboard
+
+### The Android keyboard for people who sell in chat
+
+**Type Vietnamese and English, and insert saved replies, product details, prices and pictures without leaving the conversation. What you type stays on the phone, and nothing is ever sent for you.**
+
+[![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#where-it-runs)
+[![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)](#contributing)
+[![Languages](https://img.shields.io/badge/typing-Ti%E1%BA%BFng%20Vi%E1%BB%87t%20%7C%20English-257de0)](#features)
+[![License](https://img.shields.io/badge/license-MIT-555)](LICENSE)
+
+[Quick start](#quick-start) · [Why Seller Keyboard](#why-seller-keyboard) · [Features](#features) · [Benchmark](#benchmark) · [FAQ](#faq) · [Docs](#documentation)
+
+<img src="images/readme/typing.png" alt="Typing Vietnamese with Telex, with word suggestions above the keys" width="200">
+<img src="images/readme/replies.png" alt="Saved replies opened inside the keyboard" width="200">
+<img src="images/readme/calculator.png" alt="The seller calculator inside the keyboard" width="200">
+<img src="images/readme/home.png" alt="The home screen of the app" width="200">
+
+<sub>On the phone the app is called <strong>Eragear Keyboard Copilot</strong>, the new name of Seller Keyboard.</sub>
+
 </div>
 
+## Why Seller Keyboard?
 
+- **Answers are one tap away.** Write a reply once, then insert it from the keyboard or by typing its `/shortcut`. Blanks such as `{{name}}` are filled in before the text reaches the chat, so a half-finished template never goes out.
+- **Made for Vietnamese.** Telex works on the whole word, so tone and mark keys may come anywhere after the vowel (`tieengs` and `tiengse` both give `tiếng`). English words mixed into a Vietnamese sentence stay as you typed them.
+- **The seller's tools are in the keyboard.** Products and promotions, a calculator with seller formulas, clipboard history, Vietnamese–English translation and voice typing open where the keys are.
+- **You press Send, always.** The keyboard only inserts a draft that you can read and change. It does not read incoming messages, use an accessibility service or list your installed apps.
+- **Private where it matters.** Suggestions, clipboard, replies, translation and voice turn off in password and one-time-code fields, and in any app you mark as private.
 
-<!-- TABLE OF CONTENTS -->
-<details>
-  <summary>Table of Contents</summary>
-  <ol>
-    <li>
-      <a href="#about-the-project">About The Project</a>
-      <ul>
-        <li><a href="#built-with">Built With</a></li>
-      </ul>
-    </li>
-    <li>
-      <a href="#getting-started">Getting Started</a>
-      <ul>
-        <li><a href="#prerequisites">Prerequisites</a></li>
-        <li><a href="#installation">Installation</a></li>
-      </ul>
-    </li>
-    <li><a href="#usage">Usage</a></li>
-    <li><a href="#roadmap">Roadmap</a></li>
-    <li><a href="#contributing">Contributing</a></li>
-    <li><a href="#license">License</a></li>
-    <li><a href="#contact">Contact</a></li>
-    <li><a href="#acknowledgments">Acknowledgments</a></li>
-  </ol>
-</details>
+## Works with
 
-## About The Project
+| Where you type | What the keyboard does |
+| --- | --- |
+| Any app with a text field (Zalo, Messenger, Telegram, a browser) | Types and inserts replies, products, results and translations as text |
+| An app that accepts pictures from a keyboard | Also inserts the pictures of a reply or product, one at a time |
+| An app that takes text only | Says so, and inserts the text or the link instead |
+| An app you gave its own settings | Switches language, height, toolbar tools and reply pack by itself |
+| Password and one-time-code fields | Keys only: no suggestions, learning, clipboard or seller tools |
+| A connected physical keyboard | Types Telex as well, and leaves shortcuts to the app |
 
-[//]: # (Here's a blank template to get started: To avoid retyping too much info. Do a search and replace with your text editor for the following: `github_username`, `repo_name`, `twitter_handle`, `linkedin_username`, `email_client`, `email`, `project_title`, `project_description`)
+## Where it runs
 
-## Screenshots
+| Feature | Needs |
+| --- | --- |
+| Typing, replies, products, calculator, clipboard, emoji | Android 8.0 (API 26) or newer |
+| Offline translation | Android 11 or newer, and one model download over Wi-Fi |
+| Voice typing | A speech recognition service on the phone, and the microphone permission |
+| Inline password-manager suggestions | Android 11 or newer, and a password manager that supports them |
 
-<p align="center">
-  <img src="images/screenshot_add_snippets.png" alt="Screenshot1" width="100"  />
-  <img src="images/screenshot_add_snippet_images.png" alt="Screenshot2" width="100" />
-  <img src="images/screenshot_manage_snippets.png" alt="Screenshot3" width="100"  />
-  <img src="images/screenshot_keyboard_view.png" alt="Screenshot4" width="100" />
-</p>
+## Quick start
 
+### Set up with your AI agent
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+Paste this into Claude Code, Codex, Cursor or any coding agent, in the folder where you want the project:
 
-### Built With
+```text
+Set up https://github.com/TongDucThanhNam/SellerKeyboard for me: clone it with
+`git clone -c core.longpaths=true`, read README.md and AGENTS.md, then run
+`.\scripts\setup-dev.ps1`. It only checks the machine and writes local.properties.
+If it reports a missing JDK or SDK package, tell me what you want to install and ask me first.
+When it passes, run it again with -Verify to build the debug app and run the unit tests,
+and show me any failure as it is.
+```
 
-[//]: # (* [![Next][Next.js]][Next-url])
+### Set up by hand
 
-[//]: # (* [![React][React.js]][React-url])
+You need Git, JDK 17 and these Android SDK packages: `platform-tools`, `platforms;android-36`, `build-tools;36.0.0` and `ndk;27.0.12077973`. No signing key, Google Services file or backend account is needed for a debug build.
 
-[//]: # (* [![Vue][Vue.js]][Vue-url])
-
-[//]: # (* [![Angular][Angular.io]][Angular-url])
-
-[//]: # (* [![Svelte][Svelte.dev]][Svelte-url])
-
-[//]: # (* [![Laravel][Laravel.com]][Laravel-url])
-
-[//]: # (* [![Bootstrap][Bootstrap.com]][Bootstrap-url])
-
-[//]: # (* [![JQuery][JQuery.com]][JQuery-url])
-
-* [![Kotlin][Kotlin]][Jetpack-url]
-* [![Android][Android]][Android-url]
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-
-
-<!-- GETTING STARTED -->
-
-## Getting Started
-
-The Android app builds independently of the optional Convex backend. No production
-signing key, Google Services configuration, or backend credentials are needed for
-local debug builds.
-
-### Prerequisites
-
-- Git for Windows with long-path support enabled **before checkout**. This repo
-  contains benchmark evidence with paths longer than Windows' legacy limit.
-- JDK 17. `JAVA_HOME` must point to the JDK directory, not its `bin` directory.
-  The Gradle daemon toolchain is pinned to Java 17.
-- Android Studio supporting Android Gradle Plugin 9.1, or the Android command-line
-  tools. Use the committed Gradle 9.3.1 wrapper, not a global Gradle installation.
-- Android SDK packages: `platform-tools`, `platforms;android-36`,
-  `build-tools;36.0.0`, and `ndk;27.0.12077973` (the app builds JNI code).
-- An authorized Android device or emulator running API 26 or newer for manual
-  testing. An emulator is not required for JVM tests.
-
-The [AGP compatibility table](https://developer.android.com/build/releases/agp-9-1-0-release-notes#compatibility)
-documents the Gradle, JDK, and build-tools requirements.
-
-### Installation
-
-On Windows, clone with long paths enabled:
+<details open>
+<summary><strong>Windows (PowerShell)</strong></summary>
 
 ```powershell
 git clone -c core.longpaths=true https://github.com/TongDucThanhNam/SellerKeyboard.git
@@ -134,233 +80,156 @@ cd SellerKeyboard
 .\scripts\setup-dev.ps1 -Verify
 ```
 
-The setup script checks Java and the SDK packages, enables long paths for this
-repository, writes the ignored `local.properties`, and builds/tests the debug app.
-It does not install software, accept SDK licenses, or change global Git settings.
-Pass `-SdkRoot 'C:\Android\Sdk'` if the SDK is not already discoverable. Existing
-`local.properties` settings other than `sdk.dir` are preserved.
+`setup-dev.ps1` checks Java and the SDK packages, writes the ignored `local.properties`, then builds the debug app and runs the unit tests. It installs nothing, accepts no SDK licence and leaves your global Git settings alone. If the SDK is not found, pass `-SdkRoot 'C:\Android\Sdk'`.
 
-To install on a specific device without deleting existing app data:
+</details>
+
+<details>
+<summary><strong>Linux and macOS</strong></summary>
+
+Point `ANDROID_HOME` at your Android SDK and `JAVA_HOME` at JDK 17. The setup script and the scripts in `scripts/` are written for Windows; the Gradle build does not need them.
+
+```bash
+git clone https://github.com/TongDucThanhNam/SellerKeyboard.git
+cd SellerKeyboard
+./gradlew :app:assembleDebug :app:testDebugUnitTest
+```
+
+</details>
+
+<details>
+<summary><strong>Android Studio</strong></summary>
+
+Use a version that supports Android Gradle Plugin 9.1. Open the repository root, choose JDK 17 for Gradle, sync, then select the `app` module and the `debug` variant.
+
+</details>
+
+### Turn on the keyboard
+
+Install the debug build on a phone or emulator:
 
 ```powershell
 adb devices -l
-.\scripts\setup-dev.ps1 -Verify -Install -Serial emulator-5554
-adb -s emulator-5554 shell am start -n com.terasumi.sellerkeyboard/.HomeActivity
+.\scripts\setup-dev.ps1 -Install -Serial <device-id>
+adb -s <device-id> shell am start -n com.terasumi.sellerkeyboard/.HomeActivity
 ```
 
-Use the app's onboarding screen to enable and select Seller Keyboard. In Android
-Studio, open the repository root, sync Gradle, select the `app` module and `debug`
-variant, and use JDK 17 for Gradle. Keep `local.properties` machine-local.
+The app then walks you through the rest: enable the keyboard in Android's settings, switch to it, and write your first snippet. The home screen has a box to try it in: type `tieengs Vieetj` and you get `tiếng Việt`.
 
-For a **fresh clone that failed during checkout**, first enable long paths:
+## Features
 
-```powershell
-git config --local core.longpaths true
-```
+| Feature | What you can do | Notes |
+| --- | --- | --- |
+| Saved replies | Search by title, tag or `/shortcut`; mark favourites; sort by smart order, recent, A–Z or category | Up to 5 pictures per snippet |
+| Reply blanks | Write `{{name}}` in a reply and fill it in when you use it | A reply with an empty blank is not inserted |
+| Reply packs | Export replies as text and import them on another phone | You check the content before anything changes |
+| Products and promotions | Insert name, price, link, promotion and picture | Warns when the saved data is over 30 days old; pictures need an HTTPS link you may share |
+| Calculator | Ordinary sums, plus discount, markup, target margin, platform fee, shipping per item, quantity total and profit | Results are estimates, rounded to a whole đồng ([formulas](docs/seller-calculator-formulas.md)) |
+| Clipboard | Paste recent copies, pin them, find replies that match a copied message | 20 unpinned items for up to 30 days; skips one-time codes, card numbers and messages about passwords |
+| Translation | Vietnamese ↔ English for a draft or the selected text, with undo | Runs on the phone with ML Kit |
+| Voice typing | Speak, read the result, then insert or discard it | Your phone's speech service may use the network; the keyboard says when |
+| Suggestions | Vietnamese and English words, spelling corrections, your own words | Your words are stored on the phone only |
+| Keyboard per app | Own language, height, tools and reply pack for each app, or private mode | |
+| Look and feel | Light or dark theme, three heights, one-handed mode, number row, key borders, high contrast, sound and vibration | |
 
-If `.git/index` is missing, `git read-tree HEAD` reconstructs the index without
-overwriting source files. Then run `git ls-files --deleted` and restore only the
-missing paths with `git restore --source=HEAD --worktree -- '<missing-path>'`.
-Do not use `git reset --hard` to repair a clone with local work.
+**Not there yet:** glide typing, [handwriting](docs/handwriting-feasibility.md), GIFs and stickers, and languages other than Vietnamese and English. Code for a cloud backup of snippets exists, but it is switched off in the app.
 
-### Daily development
+## Benchmark
 
-```powershell
-.\gradlew.bat :app:assembleDebug
-.\gradlew.bat :app:testDebugUnitTest
-.\gradlew.bat :app:lintDebug
-.\gradlew.bat :app:connectedDebugAndroidTest
-```
+40 typical seller messages, from greetings and prices to shipping and returns, written in another app by scripted taps on an Android 16 emulator (12 July 2026):
 
-The last command requires a connected device. The existing emulator provisioning
-and verification scripts are described in [test gates](docs/qa/test_gates.md).
-An API 36 test AVD named `SellerKeyboardSmoke` is separate from third-party
-emulators that may also appear in `adb devices`.
+| Keyboard | Correct drafts | Median taps | Median time |
+| --- | ---: | ---: | ---: |
+| Gboard | 40/40 | 41 | 7.7 s |
+| Seller Keyboard, default | 40/40 | 41 | 7.3 s |
+| Seller Keyboard, with replies set up | 40/40 | **8** | **5.3 s** |
 
-The project currently opts out of AGP's built-in Kotlin and new DSL. Their
-deprecation messages are migration work, not a reason to downgrade Gradle or hide
-diagnostics. The `release` variant is unsigned until release signing is configured;
-use `debug` for local development.
+Read this as a count of steps, not as typing speed: a script tapped at a fixed pace, so no person and no physical phone was measured. The typing core has been rewritten since, and the comparison has not been repeated. Method: [seller workflow benchmark](docs/seller-workflow-benchmark.md).
 
-For optional Convex backend work only, install Bun, run
-`bun install --frozen-lockfile`, and follow [the backend smoke guide](docs/qa/convex_backup_smoke.md).
-Do not commit `.env.local` or deploy to production as part of Android setup.
+## FAQ
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+<details>
+<summary><strong>Does it send what I type to a server?</strong></summary>
 
+No. Typing, suggestions, replies, clipboard and your own words are handled on the phone. The network is used only when you ask for something that needs it: downloading the translation model, loading a product picture from its link, or voice typing if your phone's speech service works online. ML Kit also contacts Google for model updates and usage metrics, without your text. Details: [privacy boundaries](docs/privacy-boundaries.md).
 
+</details>
 
-<!-- USAGE EXAMPLES -->
+<details>
+<summary><strong>Can it reply to customers by itself?</strong></summary>
 
-## Usage
+No, on purpose. It cannot see incoming messages and never presses Send. It puts a draft in the text field and you decide.
 
-[//]: # (Use this space to show useful examples of how a project can be used. Additional screenshots, code examples and demos work well in this space. You may also link to more resources.)
+</details>
 
-_For more examples, please refer to
-the [Documentation](https://github.com/TongDucThanhNam/SellerKeyboard?tab=readme-ov-file)_
+<details>
+<summary><strong>Why did only the text arrive, without the picture?</strong></summary>
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+The app you are typing in decides whether it takes pictures from a keyboard, and in which text fields. When it does not, the keyboard says so and inserts the text or link.
 
+</details>
 
+<details>
+<summary><strong>The keyboard is selected, but it does not appear on my emulator.</strong></summary>
 
-<!-- ROADMAP -->
+The emulator reports a connected physical keyboard, so Android hides the one on the screen. Turn it back on with `adb shell settings put secure show_ime_with_hard_keyboard 1`, then tap the text field again.
 
-## Roadmap
+</details>
 
-- [x] Support clipboard
-- [x] Support images
-- [x] Manage snippets
-- [x] Keyboard view
-- [x] Support multiple chat apps
-- [x] Support multiple languages
-- [x] Messenger
-- [x] Zalo
-- [x] Telegram
-- [ ] Vibration
-- [ ] Facebook
-- [ ] Shopee
-- [ ] Lazada
+<details>
+<summary><strong>English suggestions are wrong in a build I made on Windows.</strong></summary>
 
-See the [open issues](https://github.com/TongDucThanhNam/flutter_dice/issues) for a full list of
-proposed features (and known issues).
+The word list was checked out with Windows line endings, which the app cannot read. The repository's `.gitattributes` prevents this for new clones. In an older clone, pull the latest version, delete `app/src/main/assets/english_words.txt`, run `git checkout -- app/src/main/assets/english_words.txt` and build again.
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+</details>
 
+<details>
+<summary><strong>The clone failed on Windows with "Filename too long".</strong></summary>
 
+Clone with `-c core.longpaths=true`, as in the quick start. To finish a clone that already failed, run `git config --local core.longpaths true`, list what is missing with `git ls-files --deleted`, and restore those files with `git restore --source=HEAD --worktree -- '<missing-path>'`. If `.git/index` itself is missing, run `git read-tree HEAD` first. Do not use `git reset --hard` if you have local work.
 
-<!-- CONTRIBUTING -->
+</details>
+
+<details>
+<summary><strong>Do I need the Convex backend?</strong></summary>
+
+No. The Android app builds and runs without it. For work on the optional backup backend, install [Bun](https://bun.sh), run `bun install --frozen-lockfile` and follow the [backend smoke guide](docs/qa/convex_backup_smoke.md). Never commit `.env.local`.
+
+</details>
+
+## Documentation
+
+| Guide | What it covers |
+| --- | --- |
+| [Keyboard behaviour](docs/keyboard-behavior-spec.md) | Telex, Shift, gestures and how the keyboard talks to the app being typed in |
+| [Privacy boundaries](docs/privacy-boundaries.md) | What is read, stored or sent, and what turns off in sensitive fields |
+| [Clipboard boundaries](docs/clipboard-platform-boundaries.md) | What Android allows, and what the clipboard history leaves out |
+| [Calculator formulas](docs/seller-calculator-formulas.md) | Every seller formula and how results are rounded |
+| [Seller workflow benchmark](docs/seller-workflow-benchmark.md) | The 40 scenarios and how they are measured |
+| [Capability matrix](docs/competitive-keyboard-matrix.md) | What is done, what still needs evidence, what was postponed |
+| [Test gates](docs/qa/test_gates.md) and [manual QA](docs/qa/00_manual_qa_matrix.md) | Automated and by-hand checks before a release |
+| [Play data safety](docs/play-data-safety-review.md) | Permissions and the data map for Google Play |
+| [Dependency decisions](docs/dev-lint-cleanup.md) | Why some libraries are held at an older version |
+| [Product plan](docs/eragear-keyboard-copilot-plan.md) | The move from Seller Keyboard to Eragear Keyboard Copilot |
 
 ## Contributing
 
-Contributions are what make the open source community such an amazing place to learn, inspire, and
-create. Any contributions you make are **greatly appreciated**.
+Bug reports are most useful with the app you were typing in, your Android version and the exact keys you pressed: [open an issue](https://github.com/TongDucThanhNam/SellerKeyboard/issues). Pull requests are welcome; [AGENTS.md](AGENTS.md) has the project layout, code style and commit format.
 
-If you have a suggestion that would make this better, please fork the repo and create a pull
-request. You can also simply open an issue with the tag "enhancement".
-Don't forget to give the project a star! Thanks again!
+```powershell
+.\gradlew.bat :app:assembleDebug              # debug APK
+.\gradlew.bat :app:testDebugUnitTest          # unit tests, no device needed
+.\gradlew.bat :app:lintDebug                  # Android lint
+.\gradlew.bat :benchmark-host:installBenchmark  # helper app that the device tests type into
+.\gradlew.bat :app:connectedDebugAndroidTest  # needs a connected device or emulator
+```
 
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the Branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+Use the committed Gradle wrapper. The project stays on compile SDK 36, so some libraries are held back on purpose, with the reason next to the version in [`app/build.gradle.kts`](app/build.gradle.kts). Release builds are unsigned until you configure signing.
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+Built with Kotlin, [Jetpack Compose](https://developer.android.com/compose), [ML Kit](https://developers.google.com/ml-kit/language/translation) and [Glide](https://github.com/bumptech/glide). It learned from Android's guides on [input methods](https://developer.android.com/develop/ui/views/touch-and-input/creating-input-method) and [image keyboards](https://developer.android.com/develop/ui/views/touch-and-input/image-keyboard), [Compose Keyboard IME](https://github.com/THEAccess/compose-keyboard-ime), [KeyboardApp](https://github.com/IBRUTALI/KeyboardApp), [Google Voice Typing integration](https://github.com/johnjamesmiller/google-voice-typing-integration) and the [Material 3 keyboard design](https://www.figma.com/design/kw9CGigo5HLvBg9EERw9cC/Android-Keyboard-%E2%80%93%C2%A0Material-3-UI-Kit-(Community)?node-id=14-10749&node-type=FRAME&t=SSti3FEp9NBVNxpe-0).
 
-### Top contributors:
-
-<a href="https://github.com/TongDucThanhNam/flutter_dice/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=tongducthanhnam/SellerKeyboard" alt="contrib.rocks image" />
-</a>
-
-
-
-<!-- LICENSE -->
+Made by [Tống Đức Thành Nam](https://tongducthanhnam.id.vn): [X](https://twitter.com/tongducthanhnam) · [LinkedIn](https://linkedin.com/in/tong-duc-thanh-nam) · [email](mailto:tongducthanhnam@gmail.com). If Seller Keyboard saves you time, a ⭐ on GitHub helps other sellers find it.
 
 ## License
 
-Distributed under the MIT License. See `LICENSE` for more information.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-
-
-<!-- CONTACT -->
-
-## Contact
-
-[@tongducthanhnam](https://twitter.com/tongducthanhnam) - tongducthanhnam@gmail.com
-
-[My Portfolio](https://tongducthanhnam.id.vn)
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-
-
-<!-- ACKNOWLEDGMENTS -->
-
-## Acknowledgments
-
-* [Keyboard Design](https://www.figma.com/design/kw9CGigo5HLvBg9EERw9cC/Android-Keyboard-%E2%80%93%C2%A0Material-3-UI-Kit-(Community)?node-id=14-10749&node-type=FRAME&t=SSti3FEp9NBVNxpe-0)
-* [Create an input method](https://developer.android.com/develop/ui/views/touch-and-input/creating-input-method)
-* [Image keyboard support](https://developer.android.com/develop/ui/views/touch-and-input/image-keyboard)
-* [Google Voice Typing integration](https://github.com/johnjamesmiller/google-voice-typing-integration)
-* [Compose Keyboard IME](https://github.com/THEAccess/compose-keyboard-ime)
-* [KeyboardApp](https://github.com/IBRUTALI/KeyboardApp)
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-
-
-<!-- MARKDOWN LINKS & IMAGES -->
-<!-- https://www.markdownguide.org/basic-syntax/#reference-style-links -->
-
-[contributors-shield]: https://img.shields.io/github/contributors/tongducthanhnam/SellerKeyboard.svg?style=for-the-badge
-
-[contributors-url]: https://github.com/tongducthanhnam/SellerKeyboard/graphs/contributors
-
-[forks-shield]: https://img.shields.io/github/forks/tongducthanhnam/SellerKeyboard.svg?style=for-the-badge
-
-[forks-url]: https://github.com/tongducthanhnam/SellerKeyboard/network/members
-
-[stars-shield]: https://img.shields.io/github/stars/tongducthanhnam/SellerKeyboard.svg?style=for-the-badge
-
-[stars-url]: https://github.com/tongducthanhnam/SellerKeyboard/stargazers
-
-[issues-shield]: https://img.shields.io/github/issues/tongducthanhnam/SellerKeyboard.svg?style=for-the-badge
-
-[issues-url]: https://github.com/tongducthanhnam/SellerKeyboard/issues
-
-[license-shield]: https://img.shields.io/github/license/tongducthanhnam/SellerKeyboard.svg?style=for-the-badge
-
-[license-url]: https://github.com/tongducthanhnam/SellerKeyboard/blob/main/LICENSE
-
-[linkedin-shield]: https://img.shields.io/badge/-LinkedIn-black.svg?style=for-the-badge&logo=linkedin&colorB=555
-
-[linkedin-url]: https://linkedin.com/in/tong-duc-thanh-nam
-
-[//]: # ([product-screenshot]: images/screenshot.png)
-
-[Next.js]: https://img.shields.io/badge/next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white
-
-[Next-url]: https://nextjs.org/
-
-[React.js]: https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB
-
-[React-url]: https://reactjs.org/
-
-[Vue.js]: https://img.shields.io/badge/Vue.js-35495E?style=for-the-badge&logo=vuedotjs&logoColor=4FC08D
-
-[Vue-url]: https://vuejs.org/
-
-[Angular.io]: https://img.shields.io/badge/Angular-DD0031?style=for-the-badge&logo=angular&logoColor=white
-
-[Angular-url]: https://angular.io/
-
-[Svelte.dev]: https://img.shields.io/badge/Svelte-4A4A55?style=for-the-badge&logo=svelte&logoColor=FF3E00
-
-[Svelte-url]: https://svelte.dev/
-
-[Laravel.com]: https://img.shields.io/badge/Laravel-FF2D20?style=for-the-badge&logo=laravel&logoColor=white
-
-[Laravel-url]: https://laravel.com
-
-[Bootstrap.com]: https://img.shields.io/badge/Bootstrap-563D7C?style=for-the-badge&logo=bootstrap&logoColor=white
-
-[Bootstrap-url]: https://getbootstrap.com
-
-[JQuery.com]: https://img.shields.io/badge/jQuery-0769AD?style=for-the-badge&logo=jquery&logoColor=white
-
-[JQuery-url]: https://jquery.com
-
-[Flutter]: https://img.shields.io/badge/Flutter-%2302569B.svg?style=for-the-badge&logo=Flutter&logoColor=white
-
-[Flutter-url]: https://flutter.dev
-
-[Kotlin]:https://img.shields.io/badge/Kotlin-0095D5?&style=for-the-badge&logo=kotlin&logoColor=white
-
-[Jetpack-url]: https://developer.android.com/compose
-
-[Android]:https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white
-
-[Android-url]: https://developer.android.com
+MIT. See [LICENSE](LICENSE). The English word list has its own [sources and notices](app/src/main/assets/licenses/english_words.txt).
