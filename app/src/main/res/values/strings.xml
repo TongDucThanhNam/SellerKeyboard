@@ -297,6 +297,8 @@
     <string name="settings_toolbar">Toolbar</string>
     <string name="settings_move_up">Move %1$s up</string>
     <string name="settings_move_down">Move %1$s down</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
+    <string name="settings_privacy_policy_summary">What stays on this phone and what can leave it</string>
     <string name="settings_reset">Restore default settings</string>
     <string name="settings_reset_title">Restore default settings?</string>
     <string name="settings_reset_message">Your words, replies and products are kept.</string>

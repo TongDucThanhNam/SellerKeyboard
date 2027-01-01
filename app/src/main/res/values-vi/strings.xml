@@ -290,6 +290,8 @@
     <string name="settings_toolbar">Thanh công cụ</string>
     <string name="settings_move_up">Đưa %1$s lên</string>
     <string name="settings_move_down">Đưa %1$s xuống</string>
+    <string name="settings_privacy_policy">Chính sách riêng tư</string>
+    <string name="settings_privacy_policy_summary">Dữ liệu nào ở lại điện thoại và dữ liệu nào có thể rời đi</string>
     <string name="settings_reset">Khôi phục cài đặt mặc định</string>
     <string name="settings_reset_title">Khôi phục cài đặt mặc định?</string>
     <string name="settings_reset_message">Từ, câu trả lời và sản phẩm của bạn vẫn được giữ.</string>

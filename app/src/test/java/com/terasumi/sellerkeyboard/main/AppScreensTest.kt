@@ -3,6 +3,9 @@ package com.terasumi.sellerkeyboard.main
 import SnippetsDao
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -197,6 +200,19 @@ class AppScreensTest {
         rule.waitUntil(5_000) { rule.onAllNodes(notice).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText(string(R.string.close)).performClick()
         rule.onNode(notice).assertDoesNotExist()
+    }
+
+    @Test
+    fun privacyPolicy_opensFromTheSettings() {
+        val opened = mutableListOf<String>()
+        val browser = object : UriHandler {
+            override fun openUri(uri: String) { opened += uri }
+        }
+        rule.setContent {
+            CompositionLocalProvider(LocalUriHandler provides browser) { KeyboardSettingsScreen(onBack = {}) }
+        }
+        tap(R.string.settings_privacy_policy)
+        assertEquals(listOf(PRIVACY_POLICY_URL), opened)
     }
 
     @Test

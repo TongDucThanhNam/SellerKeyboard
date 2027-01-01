@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -130,6 +131,7 @@ fun KeyboardSettingsScreen(onBack: () -> Unit) {
                 ToolbarOrder(preferences.toolbarOrder) { change(preferences.copy(toolbarOrder = it)) }
             }
         }
+        item("privacy") { PrivacyPolicyLink() }
         item("reset") {
             TextButton(onClick = { isConfirmingReset = true }) {
                 Text(stringResource(R.string.settings_reset))
@@ -343,6 +345,20 @@ private fun SuggestionSettings(preferences: KeyboardPreferences, onChange: (Keyb
     }
 }
 
+/** Google Play asks for the privacy policy inside the app as well as in the store. */
+@Composable
+private fun PrivacyPolicyLink() {
+    val uriHandler = LocalUriHandler.current
+    Group {
+        LinkRow(
+            title = stringResource(R.string.settings_privacy_policy),
+            summary = stringResource(R.string.settings_privacy_policy_summary),
+            // A phone without a browser has nothing to open the page with.
+            onClick = { runCatching { uriHandler.openUri(PRIVACY_POLICY_URL) } }
+        )
+    }
+}
+
 /** The notices that the sources of the English words ask to pass on. */
 @Composable
 private fun WordSourceDialog(onDismiss: () -> Unit) {
@@ -439,6 +455,9 @@ internal fun heightChoices() = listOf(
 
 /** 0 keeps the history until it is full. */
 private val CLIPBOARD_DAYS = listOf(1, 7, 30, 0)
+
+internal const val PRIVACY_POLICY_URL =
+    "https://github.com/TongDucThanhNam/SellerKeyboard/blob/main/docs/privacy-policy.md"
 
 private const val SETTINGS_TOOL = "settings"
 private const val WORD_SOURCE_NOTICE = "licenses/english_words.txt"

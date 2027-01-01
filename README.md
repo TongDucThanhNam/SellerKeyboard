@@ -202,6 +202,7 @@ No. The Android app builds and runs without it. For work on the optional backup 
 | Guide | What it covers |
 | --- | --- |
 | [Keyboard behaviour](docs/keyboard-behavior-spec.md) | Telex, Shift, gestures and how the keyboard talks to the app being typed in |
+| [Privacy policy](docs/privacy-policy.md) | What stays on the phone and what can leave it, for users, in English and Vietnamese |
 | [Privacy boundaries](docs/privacy-boundaries.md) | What is read, stored or sent, and what turns off in sensitive fields |
 | [Clipboard boundaries](docs/clipboard-platform-boundaries.md) | What Android allows, and what the clipboard history leaves out |
 | [Calculator formulas](docs/seller-calculator-formulas.md) | Every seller formula and how results are rounded |

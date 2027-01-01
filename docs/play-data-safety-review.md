@@ -48,7 +48,7 @@ Primary policy source: https://support.google.com/googleplay/android-developer/a
 
 ## Release sign-off still required
 
-1. Publish an accurate privacy policy and enter its URL in the Play listing.
+1. Enter the URL of the [privacy policy](privacy-policy.md) in the Play listing. The app links to it from the keyboard settings.
 2. Reconcile the final build with the Play Console Data safety questionnaire.
 3. Approve the current sync deferral or separately authorize a credentialed template-only sync design; decide production remote-image ownership/host policy.
 4. Record the remaining physical/independent network captures for production image hosts and optional sync; emulator exact-UID plus deterministic server captures now cover ordinary typing, clipboard, seller tools, local/remote image commit, deterministic voice result/error/cancel, real voice-provider start/cancel, and translation download/use.
