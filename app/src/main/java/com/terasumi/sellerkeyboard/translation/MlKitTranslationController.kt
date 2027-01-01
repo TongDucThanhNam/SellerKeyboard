@@ -8,27 +8,47 @@ import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
 import com.google.mlkit.nl.translate.TranslateRemoteModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 
-class MlKitTranslationController {
+class MlKitTranslationController internal constructor(
+    private val deviceSupportCheck: suspend () -> Boolean,
+    private val availabilityDispatcher: CoroutineDispatcher = Dispatchers.IO
+) {
+    constructor() : this(
+        deviceSupportCheck = {
+            TranslationPolicy.supportsPrivateProviderLogging(Build.VERSION.SDK_INT) &&
+                NativeTranslationLogGuard.isSupported()
+        }
+    )
+
     private val _state = MutableStateFlow<TranslationState>(TranslationState.Idle)
     val state: StateFlow<TranslationState> = _state.asStateFlow()
+    private val _availability = MutableStateFlow<Boolean?>(null)
+    val availability: StateFlow<Boolean?> = _availability.asStateFlow()
     private var translator: Translator? = null
     private var activeLogGuard: NativeTranslationLogGuard.Scope? = null
     private var generation = 0L
 
-    fun isAvailableOnThisDevice(): Boolean =
-        TranslationPolicy.supportsPrivateProviderLogging(Build.VERSION.SDK_INT) &&
-            NativeTranslationLogGuard.isSupported()
+    fun isAvailableOnThisDevice(): Boolean = _availability.value == true
+
+    suspend fun loadAvailability(): Boolean {
+        _availability.value?.let { return it }
+        val supported = withContext(availabilityDispatcher) { deviceSupportCheck() }
+        _availability.value = supported
+        return supported
+    }
 
     fun translate(text: String, direction: TranslationDirection, isSensitive: Boolean) {
         if (!TranslationPolicy.canTranslate(text, isSensitive)) {
             _state.value = TranslationState.Error("Translation is unavailable for this text or field")
             return
         }
-        if (!isAvailableOnThisDevice()) {
+        if (_availability.value != true) {
             _state.value = TranslationState.Error(
                 "Translation is unavailable because private provider logging cannot be guaranteed"
             )

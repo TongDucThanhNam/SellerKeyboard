@@ -36,6 +36,11 @@ object KeyAlternativeMap {
         "n" to "!", "m" to "?"
     )
 
+    /** Zero-allocation check for whether holding [key] offers accent/symbol alternatives. */
+    fun hasAlternatives(key: String): Boolean =
+        key.length == 1 && alternatives.containsKey(key[0].lowercaseChar().toString()) ||
+            (key.length != 1 && alternatives.containsKey(key.lowercase()))
+
     fun forKey(key: String): List<String> {
         val lower = key.lowercase()
         val values = alternatives[lower].orEmpty()

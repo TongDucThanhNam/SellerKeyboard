@@ -11,24 +11,56 @@ data class TokenContext(
  * useful follows from "chào," until the next word starts.
  */
 object TokenContextParser {
-    private const val TOKEN_PUNCTUATION = "@#/+₫$€"
-
     fun parse(textBeforeCursor: CharSequence?): TokenContext {
         if (textBeforeCursor.isNullOrEmpty()) return TokenContext("", null)
-        val line = textBeforeCursor.toString().substringAfterLast('\n')
-        val current = line.takeLastWhile { !it.isWhitespace() }
-        if (current.isNotEmpty() && !current.last().belongsToToken()) return TokenContext("", null)
-        val previous = line
-            .dropLast(current.length)
-            .trimEnd()
-            .takeLastWhile { !it.isWhitespace() }
-        return TokenContext(
-            currentToken = current.trimStart { !it.belongsToToken() },
-            previousToken = previous
-                .takeIf { it.isNotEmpty() && it.last().isLetterOrDigit() }
-                ?.trimStart { !it.isLetterOrDigit() }
-        )
+        // Use concrete String to unlock JVM charAt/lastIndexOf intrinsics (no CharSequence vtable dispatch).
+        val text = if (textBeforeCursor is String) textBeforeCursor else textBeforeCursor.toString()
+        val len = text.length
+        val lineStart = text.lastIndexOf('\n') + 1
+
+        var currentStart = len
+        while (currentStart > lineStart && !text[currentStart - 1].isWhitespace()) {
+            currentStart--
+        }
+        if (currentStart < len && !text[len - 1].belongsToToken()) {
+            return TokenContext("", null)
+        }
+
+        var trimmedCurrentStart = currentStart
+        while (trimmedCurrentStart < len && !text[trimmedCurrentStart].belongsToToken()) {
+            trimmedCurrentStart++
+        }
+        val currentToken = if (trimmedCurrentStart < len) {
+            text.substring(trimmedCurrentStart, len)
+        } else {
+            ""
+        }
+
+        var prevEnd = currentStart
+        while (prevEnd > lineStart && text[prevEnd - 1].isWhitespace()) {
+            prevEnd--
+        }
+        if (prevEnd <= lineStart || !text[prevEnd - 1].isLetterOrDigit()) {
+            return TokenContext(currentToken = currentToken, previousToken = null)
+        }
+
+        var prevStart = prevEnd
+        while (prevStart > lineStart && !text[prevStart - 1].isWhitespace()) {
+            prevStart--
+        }
+        while (prevStart < prevEnd && !text[prevStart].isLetterOrDigit()) {
+            prevStart++
+        }
+        val previousToken = if (prevStart < prevEnd) {
+            text.substring(prevStart, prevEnd)
+        } else {
+            null
+        }
+        return TokenContext(currentToken = currentToken, previousToken = previousToken)
     }
 
-    private fun Char.belongsToToken(): Boolean = isLetterOrDigit() || this in TOKEN_PUNCTUATION
+    private fun Char.belongsToToken(): Boolean = when (this) {
+        '@', '#', '/', '+', '\u20AB', '$', '\u20AC' -> true
+        else -> isLetterOrDigit()
+    }
 }

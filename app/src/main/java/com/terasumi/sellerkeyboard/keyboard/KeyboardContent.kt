@@ -1,6 +1,7 @@
 package com.terasumi.sellerkeyboard.keyboard
 
 import android.content.res.Configuration
+import android.text.InputType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import com.terasumi.sellerkeyboard.feedback.FeedbackKind
 import com.terasumi.sellerkeyboard.ime.ActiveImeSurface
 import com.terasumi.sellerkeyboard.ime.CursorTrack
 import com.terasumi.sellerkeyboard.ime.EditorSession
+import com.terasumi.sellerkeyboard.ime.InputFieldKind
 import com.terasumi.sellerkeyboard.ime.acceptsPictures
 import com.terasumi.sellerkeyboard.ime.policy
 import com.terasumi.sellerkeyboard.keyboard.theme.KeyboardColors
@@ -74,13 +76,36 @@ internal fun KeyboardContent(host: KeyboardHost) {
         host.voice?.start()
     }
 
+    val navBarHeight = navigationBarHeight()
+    val isFourRowMode by remember(host) {
+        derivedStateOf {
+            when (host.runtime.toKeyboardState()) {
+                KeyboardState.NUMBERS, KeyboardState.SYMBOLS -> true
+                else -> false
+            }
+        }
+    }
+    val fixedHeight = if (page != KeyboardPage.Calculator) {
+        val bodyHeight = if (page == KeyboardPage.Keyboard) {
+            val hasFiveRows = preferences.numberRow && !isLandscape &&
+                !isPadField(host.session) && !isFourRowMode
+            keyRowPitch(preferences.heightPreset, isLandscape) * 4 +
+                if (hasFiveRows) numberRowPitch(preferences.heightPreset) else 0.dp
+        } else {
+            panelHeight(preferences, isLandscape)
+        }
+        KEYBOARD_STRIP_HEIGHT + bodyHeight + imeBottomPadding(navBarHeight)
+    } else {
+        null
+    }
     KeyboardTheme(colors, isDark) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (fixedHeight != null) Modifier.height(fixedHeight) else Modifier)
                 .background(colors.keyboardBackground)
                 .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
-                .padding(bottom = imeBottomPadding(navigationBarHeight()) - keyTouchMargin(navigationBarHeight()))
+                .padding(bottom = imeBottomPadding(navBarHeight) - keyTouchMargin(navBarHeight))
         ) {
             KeyboardStrip(
                 host = host,
@@ -120,22 +145,24 @@ internal fun KeyboardContent(host: KeyboardHost) {
                         onShowSuggestions = onShowSuggestions
                     )
                 },
-                voiceActions = VoiceActions(
-                    onInsert = { transcript ->
-                        host.input.perform(KeyboardAction.KeyPress(transcript))
-                        host.voice?.discardResult()
-                        host.showSurface(surfaceBeforeVoice)
-                    },
-                    onRetry = { host.voice?.start() },
-                    onCancel = {
-                        host.voice?.cancel()
-                        host.showSurface(surfaceBeforeVoice)
-                    },
-                    onDiscard = {
-                        host.voice?.discardResult()
-                        host.showSurface(surfaceBeforeVoice)
-                    }
-                )
+                voiceActions = remember(host) {
+                    VoiceActions(
+                        onInsert = { transcript ->
+                            host.input.perform(KeyboardAction.KeyPress(transcript))
+                            host.voice?.discardResult()
+                            host.showSurface(surfaceBeforeVoice)
+                        },
+                        onRetry = { host.voice?.start() },
+                        onCancel = {
+                            host.voice?.cancel()
+                            host.showSurface(surfaceBeforeVoice)
+                        },
+                        onDiscard = {
+                            host.voice?.discardResult()
+                            host.showSurface(surfaceBeforeVoice)
+                        }
+                    )
+                }
             )
             LettersOrPanel(
                 shown = ShownPage(page, host.session.id, entry, customerMessage, replyToFill),
@@ -168,7 +195,8 @@ private fun Toolbar(
     val session = host.session
     val voiceState = host.voice?.state?.collectAsState()?.value
     val isVoiceActive = voiceState is VoiceTypingState.Listening || voiceState is VoiceTypingState.Processing
-    val items = toolbarItemsForPrivacy(rememberToolbarItems(host.preferences.toolbarOrder), session.privacy)
+    val allItems = rememberToolbarItems(host.preferences.toolbarOrder)
+    val items = remember(allItems, session.privacy) { toolbarItemsForPrivacy(allItems, session.privacy) }
     KeyboardToolbar(
         myColor = colors,
         pageItems = items,
@@ -200,6 +228,23 @@ private fun Toolbar(
 
 @Composable
 private fun Keys(host: KeyboardHost, colors: KeyboardColors, isLandscape: Boolean, isShown: () -> Boolean) {
+    val layoutState = remember(host) {
+        derivedStateOf {
+            when (val state = host.runtime.toKeyboardState()) {
+                KeyboardState.CAPS, KeyboardState.DOUBLECAPS -> KeyboardState.NOCAPS
+                else -> state
+            }
+        }
+    }
+    val layoutRows = remember(host) {
+        derivedStateOf {
+            KeyboardLayoutResolver.resolve(
+                session = host.session,
+                state = layoutState.value,
+                includeNumberRow = host.preferences.numberRow
+            ).rows
+        }
+    }
     val rows = remember(host) {
         derivedStateOf {
             KeyboardLayoutResolver.resolve(
@@ -241,7 +286,9 @@ private fun Keys(host: KeyboardHost, colors: KeyboardColors, isLandscape: Boolea
             ),
         spaceBar = spaceBarLabel(host.session, host.isVietnameseOn, stringResource(R.string.vietnamese_input)),
         input = input,
-        isShown = isShown
+        isShown = isShown,
+        isUppercase = { host.runtime.toKeyboardState().let { it == KeyboardState.CAPS || it == KeyboardState.DOUBLECAPS } },
+        layoutRows = { layoutRows.value }
     )
 }
 
@@ -363,6 +410,17 @@ private fun Panel(
             }
         }
     }
+}
+
+private fun isPadField(session: EditorSession): Boolean = when (session.fieldKind) {
+    InputFieldKind.PHONE,
+    InputFieldKind.INTEGER,
+    InputFieldKind.DECIMAL,
+    InputFieldKind.SIGNED_NUMBER,
+    InputFieldKind.SIGNED_DECIMAL,
+    InputFieldKind.DATE_TIME -> true
+    InputFieldKind.PASSWORD -> session.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_NUMBER
+    else -> false
 }
 
 internal fun panelHeight(preferences: KeyboardPreferences, isLandscape: Boolean): Dp {

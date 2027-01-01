@@ -120,7 +120,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         KeyboardSettingsRepository(this)
     }
 
-    private val clipboardHistoryRepository: ClipboardRepository by lazy {
+    private val clipboardHistoryRepositoryDelegate = lazy {
         ClipboardRepository(
             store = SQLiteClipboardStore(database),
             historyEnabled = { settingsRepository.clipboardHistoryEnabled },
@@ -128,6 +128,11 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
             worker = Dispatchers.IO.limitedParallelism(1).asExecutor()
         )
     }
+    private val clipboardHistoryRepository: ClipboardRepository by clipboardHistoryRepositoryDelegate
+
+    // Diagnostics-only strip source: kept out of EditorSession snapshot state so toggling
+    // suggestions never recomposes the entire keyboard tree.
+    private var reportedCandidateSource: ContextStripSource = ContextStripSource.NONE
 
     private val activeClipboardReaderDelegate = lazy {
         ActiveClipboardReader(
@@ -301,8 +306,9 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
 
         override fun playKeyFeedback(kind: FeedbackKind) = keyFeedback.play(kind, preferences)
         override fun showSurface(surface: ActiveImeSurface) = updateActiveSurface(surface)
-        override fun reportStripSource(source: ContextStripSource) =
-            editorSessionCoordinator.updateCandidateSource(source)
+        override fun reportStripSource(source: ContextStripSource) {
+            reportedCandidateSource = source
+        }
         override fun commitCompletion(item: EditorCompletionItem) {
             commitEditorCompletion(item)
         }
@@ -349,6 +355,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
 
     private fun startSession(info: EditorInfo?, keepSurface: Boolean) {
         invalidateFieldScopedState()
+        reportedCandidateSource = ContextStripSource.NONE
         nextEditorSessionId += 1
         editorTextTracker.start(
             selectionStart = info?.initialSelStart ?: -1,
@@ -359,8 +366,32 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
                 null
             }
         )
-        editorSessionCoordinator.start(resolveEditorSession(info, nextEditorSessionId))
-        refreshSettings()
+        // Resolve profile and preferences once per field start instead of repeating snapshot + Gson reads.
+        val basePreferences = settingsRepository.snapshot()
+        val activeProfile = if (info != null) {
+            AppProfileResolver.resolve(
+                packageName = info.packageName.orEmpty(),
+                profiles = appProfileStore.profiles(),
+                bindings = appProfileStore.bindings()
+            )
+        } else {
+            KeyboardProfile.Global
+        }
+        val activePrefs = if (activeProfile.id == KeyboardProfile.Global.id) {
+            basePreferences
+        } else {
+            activeProfile.applyTo(basePreferences)
+        }
+        editorSessionCoordinator.start(
+            resolveEditorSession(info, nextEditorSessionId, activeProfile, activePrefs)
+        )
+        settings.value = ActiveSettings(
+            preferences = activePrefs,
+            isVietnameseOn = settingsRepository.vietnameseInputEnabled,
+            isClipboardHistoryOn = settingsRepository.clipboardHistoryEnabled,
+            isVoiceTypingOn = settingsRepository.voiceTypingEnabled,
+            isAutofillOn = settingsRepository.inlineAutofillEnabled
+        )
         inputController.startSession(keepSurface)
     }
 
@@ -368,16 +399,19 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         super.onStartInputView(info, restarting)
         isInputViewVisible = true
         if (session.id == 0L) startSession(info, keepSurface = false)
-        keyFeedback.prepare(settings.value.preferences)
+        val active = settings.value
+        keyFeedback.prepare(active.preferences)
         inputController.refresh()
         offersKeyboardSwitch.value = hasKeyboardToSwitchTo()
         val policy = currentEditorInfoPolicy()
-        if (policy.canCaptureClipboard) {
+        if (policy.canCaptureClipboard && active.isClipboardHistoryOn) {
             activeClipboardReader.start()
         } else if (activeClipboardReaderDelegate.isInitialized()) {
             activeClipboardReader.stop()
         }
-        if (policy.canShowClipboard) clipboardHistoryRepository.post { refresh() }
+        if (policy.canShowClipboard && active.isClipboardHistoryOn) {
+            clipboardHistoryRepository.post { refresh() }
+        }
     }
 
     private fun hasKeyboardToSwitchTo(): Boolean {
@@ -402,6 +436,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
     }
 
     override fun onFinishInput() {
+        reportedCandidateSource = ContextStripSource.NONE
         editorSessionCoordinator.finish()
         keyboardRuntimeCoordinator.reset()
         invalidateFieldScopedState()
@@ -448,13 +483,20 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
 
     private fun refreshSettings() {
         val preferences = activePreferences(session.activeProfileId)
+        val clipboardHistoryOn = settingsRepository.clipboardHistoryEnabled
         settings.value = ActiveSettings(
             preferences = preferences,
             isVietnameseOn = settingsRepository.vietnameseInputEnabled,
-            isClipboardHistoryOn = settingsRepository.clipboardHistoryEnabled,
+            isClipboardHistoryOn = clipboardHistoryOn,
             isVoiceTypingOn = settingsRepository.voiceTypingEnabled,
             isAutofillOn = settingsRepository.inlineAutofillEnabled
         )
+        if (!clipboardHistoryOn) {
+            if (activeClipboardReaderDelegate.isInitialized()) activeClipboardReader.stop()
+            if (clipboardHistoryRepositoryDelegate.isInitialized()) {
+                clipboardHistoryRepository.refresh()
+            }
+        }
         if (session.languageMode != preferences.languageMode) {
             inputController.finishComposing()
             editorSessionCoordinator.updateLanguageMode(preferences.languageMode)
@@ -527,7 +569,11 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         activeInstanceReference = WeakReference(this)
         savedStateRegistryController.performRestore(null)
         settingsSubscription = settingsRepository.observe(::refreshSettings)
-        serviceScope.launch(Dispatchers.Default) { EnglishDictionary.load(assets) }
+        serviceScope.launch(Dispatchers.Default) {
+            EnglishDictionary.load(assets)
+            SellerLexicon.words
+            SellerLexicon.nextWords
+        }
     }
 
     val imeLanguage: String
@@ -551,13 +597,9 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         return settingsRepository.clipboardHistoryEnabled
     }
 
-    fun clipboardRepository(): ClipboardRepository {
-        return clipboardHistoryRepository
-    }
+    fun clipboardRepository(): ClipboardRepository = clipboardHistoryRepository
 
-    fun voiceTypingController(): VoiceTypingController {
-        return voiceTypingController
-    }
+    fun voiceTypingController(): VoiceTypingController = voiceTypingController
 
     private fun requestRecordAudioPermissionFromActivity() {
         runCatching {
@@ -567,9 +609,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         }
     }
 
-    fun inlineAutofillController(): InlineAutofillController<View> {
-        return inlineAutofillController
-    }
+    fun inlineAutofillController(): InlineAutofillController<View> = inlineAutofillController
 
     fun keyboardPreferences(): KeyboardPreferences = settings.value.preferences
 
@@ -620,7 +660,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
             sessionId = session.id,
             isSensitive = session.privacy.isSensitive,
             activeSurface = session.activeSurface,
-            candidateSource = session.candidateSource,
+            candidateSource = if (session.id == 0L) ContextStripSource.NONE else reportedCandidateSource,
             candidateCount = if (textCandidateControllerDelegate.isInitialized()) {
                 textCandidateController.state.value.candidates.size
             } else {
@@ -660,7 +700,12 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         if (voiceTypingControllerDelegate.isInitialized()) voiceTypingController.resetForFieldChange()
     }
 
-    private fun resolveEditorSession(info: EditorInfo?, sessionId: Long): EditorSession {
+    private fun resolveEditorSession(
+        info: EditorInfo?,
+        sessionId: Long,
+        activeProfile: KeyboardProfile,
+        activePrefs: KeyboardPreferences
+    ): EditorSession {
         if (info == null) {
             return EditorSession.Inactive
         }
@@ -669,11 +714,6 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
         } else {
             true
         }
-        val activeProfile = AppProfileResolver.resolve(
-            packageName = info.packageName.orEmpty(),
-            profiles = appProfileStore.profiles(),
-            bindings = appProfileStore.bindings()
-        )
         return EditorSessionResolver.resolve(
             EditorSessionRequest(
                 id = sessionId,
@@ -687,7 +727,7 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
                 activeProfileId = activeProfile.id,
                 activeProfileName = activeProfile.name,
                 preferredReplyPackId = activeProfile.preferredReplyPackId,
-                languageMode = activePreferences(activeProfile.id).languageMode,
+                languageMode = activePrefs.languageMode,
                 supportedMimeTypes = info.contentMimeTypes?.toSet().orEmpty(),
                 isAuthenticationValue = AuthenticationFieldDetector.isAuthenticationValue(
                     info.hintText,

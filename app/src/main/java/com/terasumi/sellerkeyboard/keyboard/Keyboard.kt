@@ -41,6 +41,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -193,7 +194,11 @@ internal fun KeyboardKeys(
     spaceBar: SpaceBarLabel,
     input: KeyboardKeyInput,
     /** False while the keys are kept ready behind something else. */
-    isShown: () -> Boolean = { true }
+    isShown: () -> Boolean = { true },
+    /** When non-null, letter case and Shift glyph are read only during draw/semantics. */
+    isUppercase: (() -> Boolean)? = null,
+    /** Case-invariant rows used to keep [KeyLayer] composed, measured and placed across Shift. */
+    layoutRows: (() -> List<List<KeyboardKeyDefinition>>)? = null
 ) {
     BoxWithConstraints(
         modifier = Modifier.fillMaxWidth().background(style.colors.keyboardBackground),
@@ -217,7 +222,13 @@ internal fun KeyboardKeys(
             }
         }
         val currentRows by rememberUpdatedState(rows)
+        val currentLayoutRows by rememberUpdatedState(layoutRows ?: rows)
         val geometryState = remember(dimensions, style.isLandscape) {
+            derivedStateOf {
+                KeyboardGeometry.resolve(visibleRows(currentLayoutRows(), style.isLandscape), dimensions)
+            }
+        }
+        val touchGeometryState = remember(dimensions, style.isLandscape) {
             derivedStateOf {
                 KeyboardGeometry.resolve(visibleRows(currentRows(), style.isLandscape), dimensions)
             }
@@ -225,7 +236,7 @@ internal fun KeyboardKeys(
         val geometry by geometryState
         val hasNumberRow = geometry.rows.size > 4
         val controller = rememberTouchController(
-            geometry = { geometryState.value },
+            geometry = { touchGeometryState.value },
             style = style,
             offersLanguageSwitch = spaceBar.toggleDescription != null,
             input = input
@@ -240,7 +251,7 @@ internal fun KeyboardKeys(
                 .size(surfaceWidth, with(density) { geometry.height.toDp() })
                 .keyTouches(controller)
         ) {
-            KeyLayer(geometry, hasNumberRow, isCapsLockOn(), style, spaceBar, controller, input)
+            KeyLayer(geometry, { touchGeometryState.value }, hasNumberRow, isCapsLockOn, isUppercase, style, spaceBar, controller, input)
             // The keys of a number pad are wide enough to see around a finger.
             TouchOverlay(controller, if (geometry.isPad) style.copy(showPopups = false) else style)
             StickyAlternatives(controller)
@@ -344,8 +355,10 @@ private fun KeyTouchController.handle(event: PointerEvent) {
 @Composable
 private fun KeyLayer(
     geometry: KeyboardGeometry,
+    touchGeometry: () -> KeyboardGeometry,
     hasNumberRow: Boolean,
-    isCapsLockOn: Boolean,
+    isCapsLockOn: () -> Boolean,
+    isUppercase: (() -> Boolean)?,
     style: KeyboardKeyStyle,
     spaceBar: SpaceBarLabel,
     controller: KeyTouchController,
@@ -353,14 +366,19 @@ private fun KeyLayer(
 ) {
     val textMeasurer = rememberTextMeasurer(cacheSize = 128)
     Layout(
-        modifier = Modifier.graphicsLayer(),
+        modifier = Modifier.graphicsLayer {
+            compositingStrategy = CompositingStrategy.Offscreen
+        },
         content = {
-            geometry.keys.forEach { bounds ->
+            geometry.keys.forEachIndexed { index, bounds ->
                 Key(
+                    index = index,
                     bounds = bounds,
+                    touchGeometry = touchGeometry,
                     hint = hintFor(bounds.key, style, hasNumberRow),
                     hasAlternatives = alternativesFor(bounds.key, style, hasNumberRow).isNotEmpty(),
-                    isCapsLockOn = isCapsLockOn && bounds.key.role == KeyboardKeyRole.SHIFT,
+                    isCapsLockOn = isCapsLockOn,
+                    isUppercase = isUppercase,
                     isPad = geometry.isPad,
                     style = style,
                     spaceBar = spaceBar,
@@ -391,10 +409,13 @@ private fun KeyLayer(
 
 @Composable
 private fun Key(
+    index: Int,
     bounds: KeyBounds,
+    touchGeometry: () -> KeyboardGeometry,
     hint: String?,
     hasAlternatives: Boolean,
-    isCapsLockOn: Boolean,
+    isCapsLockOn: () -> Boolean,
+    isUppercase: (() -> Boolean)?,
     isPad: Boolean,
     style: KeyboardKeyStyle,
     spaceBar: SpaceBarLabel,
@@ -404,35 +425,56 @@ private fun Key(
 ) {
     val key = bounds.key
     val colors = style.colors
-    val icon = keyIcon(key)?.let { rememberVectorPainter(it) }
+    val isShiftKey = key.role == KeyboardKeyRole.SHIFT
+    val isLetterKey = key.role == KeyboardKeyRole.CHARACTER && key.label.length == 1 && key.label[0].isLetter()
+    val shiftOffIcon = if (isShiftKey) rememberVectorPainter(ImageVector.vectorResource(R.drawable.arrow)) else null
+    val shiftOnIcon = if (isShiftKey) rememberVectorPainter(ImageVector.vectorResource(R.drawable.arrow_up)) else null
+    val icon = if (isShiftKey) null else keyIcon(key)?.let { rememberVectorPainter(it) }
     val offersSwitch = key.role == KeyboardKeyRole.EMOJI && style.offersKeyboardSwitch
     val switchIcon = if (offersSwitch) rememberVectorPainter(Icons.Outlined.Language) else null
     val switchLabel = if (offersSwitch) stringResource(R.string.key_switch_keyboard) else null
-    val text = if (icon != null) "" else keyText(key, spaceBar)
+    val text = if (icon != null || isShiftKey) "" else keyText(key, spaceBar)
     val fontSize = keyFontSize(key, text, isPad, style.isLandscape)
     val contentColor = when (key.role) {
         KeyboardKeyRole.ENTER -> colors.onActionColor
         KeyboardKeyRole.SPACE -> colors.hintColor
         else -> colors.iconColor
     }
-    val description = if (key.role == KeyboardKeyRole.SPACE && spaceBar.toggleDescription != null) {
+    val shiftOffDesc = if (isShiftKey) stringResource(R.string.key_shift_off) else ""
+    val shiftOnDesc = if (isShiftKey) stringResource(R.string.key_shift_on) else ""
+    val capsLockDesc = if (isShiftKey) stringResource(R.string.key_caps_lock) else ""
+    val baseDescription = if (key.role == KeyboardKeyRole.SPACE && spaceBar.toggleDescription != null) {
         "${localizedDescription(key)}. ${spaceBar.toggleDescription}"
+    } else if (isShiftKey) {
+        ""
     } else {
         localizedDescription(key)
     }
+    val upperDescription = if (isLetterKey) baseDescription.uppercase() else baseDescription
+    val lowerDescription = if (isLetterKey) baseDescription.lowercase() else baseDescription
     Spacer(
         modifier = Modifier
             .semantics {
-                contentDescription = description
+                contentDescription = when {
+                    isShiftKey -> when {
+                        isCapsLockOn() -> capsLockDesc
+                        isUppercase?.invoke() == true || (isUppercase == null && key.label != "shift") -> shiftOnDesc
+                        else -> shiftOffDesc
+                    }
+                    isLetterKey && isUppercase != null -> if (isUppercase()) upperDescription else lowerDescription
+                    else -> baseDescription
+                }
                 role = Role.Button
                 onClick {
-                    input.onFeedback(key.role.feedback)
-                    input.onAction(key.action)
+                    val liveKey = touchGeometry().keys.getOrNull(index)?.key ?: key
+                    input.onFeedback(liveKey.role.feedback)
+                    input.onAction(liveKey.action)
                     true
                 }
                 if (hasAlternatives) {
                     onLongClick {
-                        controller.openStickyAlternatives(bounds)
+                        val liveBounds = touchGeometry().keys.getOrNull(index) ?: bounds
+                        controller.openStickyAlternatives(liveBounds)
                         true
                     }
                 } else if (key.role == KeyboardKeyRole.SPACE && spaceBar.toggleDescription != null) {
@@ -451,53 +493,47 @@ private fun Key(
             }
             .drawWithCache {
                 val face = bounds.visual.translate(-bounds.touch.left, -bounds.touch.top)
-                val label = text.takeIf(String::isNotEmpty)?.let {
-                    textMeasurer.measure(
-                        text = it,
-                        style = TextStyle(
-                            color = contentColor,
-                            fontSize = fontSize,
-                            fontWeight = if (key.role == KeyboardKeyRole.CHARACTER) {
-                                FontWeight.Normal
-                            } else {
-                                FontWeight.Medium
-                            }
-                        ),
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 1,
-                        constraints = Constraints(maxWidth = face.width.roundToInt().coerceAtLeast(0))
-                    )
+                val textStyle = TextStyle(
+                    color = contentColor,
+                    fontSize = fontSize,
+                    fontWeight = if (key.role == KeyboardKeyRole.CHARACTER) FontWeight.Normal else FontWeight.Medium
+                )
+                val labelConstraints = Constraints(maxWidth = face.width.roundToInt().coerceAtLeast(0))
+                val lowerLabel = if (isLetterKey && isUppercase != null) {
+                    textMeasurer.measure(text.lowercase(), textStyle, TextOverflow.Ellipsis, maxLines = 1, constraints = labelConstraints)
+                } else {
+                    text.takeIf(String::isNotEmpty)?.let {
+                        textMeasurer.measure(it, textStyle, TextOverflow.Ellipsis, maxLines = 1, constraints = labelConstraints)
+                    }
                 }
+                val upperLabel = if (isLetterKey && isUppercase != null) {
+                    textMeasurer.measure(text.uppercase(), textStyle, TextOverflow.Ellipsis, maxLines = 1, constraints = labelConstraints)
+                } else null
                 val hintLabel = hint?.let {
                     textMeasurer.measure(it, TextStyle(color = colors.hintColor, fontSize = 10.sp))
                 }
                 val iconSize = (if (style.isLandscape) 20.dp else 23.dp).toPx()
                 onDrawBehind {
                     drawKeyFace(face, keyFaceColor(key, colors), style)
+                    val label = if (upperLabel != null && isUppercase?.invoke() == true) upperLabel else lowerLabel
                     label?.let {
-                        // The hint sits in the corner; nudge the letter so the pair looks centered.
                         val nudge = if (hintLabel != null) 1.5.dp.toPx() else 0f
-                        drawText(
-                            it,
-                            topLeft = Offset(
-                                face.center.x - it.size.width / 2f,
-                                face.center.y - it.size.height / 2f + nudge
-                            )
-                        )
+                        drawText(it, topLeft = Offset(face.center.x - it.size.width / 2f, face.center.y - it.size.height / 2f + nudge))
                     }
                     hintLabel?.let {
-                        drawText(
-                            it,
-                            topLeft = Offset(face.right - it.size.width - 4.dp.toPx(), face.top + 1.dp.toPx())
-                        )
+                        drawText(it, topLeft = Offset(face.right - it.size.width - 4.dp.toPx(), face.top + 1.dp.toPx()))
                     }
-                    icon?.let { drawIcon(it, face.center, iconSize, contentColor) }
+                    val drawnIcon = if (isShiftKey) {
+                        val active = isCapsLockOn() || (isUppercase?.invoke() ?: (key.label != "shift"))
+                        if (active) shiftOnIcon else shiftOffIcon
+                    } else icon
+                    drawnIcon?.let { drawIcon(it, face.center, iconSize, contentColor) }
                     switchIcon?.let {
                         val size = 10.dp.toPx()
                         val inset = 3.dp.toPx() + size / 2f
                         drawIcon(it, Offset(face.right - inset, face.top + inset), size, colors.hintColor)
                     }
-                    if (isCapsLockOn) {
+                    if (isShiftKey && isCapsLockOn()) {
                         drawRoundRect(
                             color = contentColor,
                             topLeft = Offset(face.center.x - 6.dp.toPx(), face.bottom - 7.dp.toPx()),

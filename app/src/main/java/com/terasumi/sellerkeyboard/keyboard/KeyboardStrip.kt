@@ -4,6 +4,7 @@ import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -100,7 +101,10 @@ internal fun KeyboardStrip(
             toolbar(showSuggestions.takeIf { source != ContextStripSource.NONE })
             return@Box
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             ToolbarButton(
                 icon = Icons.Outlined.GridView,
                 description = stringResource(R.string.show_tools),

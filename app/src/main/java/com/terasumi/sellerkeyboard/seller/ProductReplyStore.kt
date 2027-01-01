@@ -14,9 +14,19 @@ interface ProductReplyStore {
 class SharedPreferencesProductReplyStore(context: Context) : ProductReplyStore {
     private val preferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    override fun list(): List<ProductReply> = ProductReplyPersistenceCodec.decode(
-        preferences.getString(KEY_PRODUCTS, null)
-    )
+    @Volatile
+    private var cachedProducts: Pair<String?, List<ProductReply>>? = null
+
+    override fun list(): List<ProductReply> {
+        val raw = preferences.getString(KEY_PRODUCTS, null)
+        val cached = cachedProducts
+        if (cached != null && (cached.first === raw || cached.first == raw)) {
+            return cached.second
+        }
+        val decoded = ProductReplyPersistenceCodec.decode(raw)
+        cachedProducts = raw to decoded
+        return decoded
+    }
 
     override fun save(product: ProductReply) {
         require(product.id.isNotBlank() && product.name.isNotBlank())
@@ -32,13 +42,16 @@ class SharedPreferencesProductReplyStore(context: Context) : ProductReplyStore {
             imageSourceAuthorized = imageDecision.normalizedUrl != null
         )
         val updated = list().filterNot { it.id == product.id } + normalizedProduct
-        preferences.edit { putString(KEY_PRODUCTS, ProductReplyPersistenceCodec.encode(updated)) }
+        val json = ProductReplyPersistenceCodec.encode(updated)
+        preferences.edit { putString(KEY_PRODUCTS, json) }
+        cachedProducts = json to updated
     }
 
     override fun delete(id: String) {
-        preferences.edit {
-            putString(KEY_PRODUCTS, ProductReplyPersistenceCodec.encode(list().filterNot { it.id == id }))
-        }
+        val updated = list().filterNot { it.id == id }
+        val json = ProductReplyPersistenceCodec.encode(updated)
+        preferences.edit { putString(KEY_PRODUCTS, json) }
+        cachedProducts = json to updated
     }
 
     companion object {
@@ -49,14 +62,12 @@ class SharedPreferencesProductReplyStore(context: Context) : ProductReplyStore {
 
 internal object ProductReplyPersistenceCodec {
     private val gson = Gson()
+    private val storedListType = object : TypeToken<List<StoredProductReply>>() {}.type
 
     fun decode(json: String?): List<ProductReply> {
         if (json.isNullOrBlank()) return emptyList()
         return runCatching {
-            val stored = gson.fromJson<List<StoredProductReply>>(
-                json,
-                object : TypeToken<List<StoredProductReply>>() {}.type
-            ).orEmpty()
+            val stored = gson.fromJson<List<StoredProductReply>>(json, storedListType).orEmpty()
             stored.mapNotNull(StoredProductReply::toProductReply)
         }.getOrDefault(emptyList())
     }

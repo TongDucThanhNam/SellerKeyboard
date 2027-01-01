@@ -15,25 +15,49 @@ interface AppProfileStore {
 
 class SharedPreferencesAppProfileStore(context: Context) : AppProfileStore {
     private val preferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    private val gson = Gson()
 
-    override fun profiles(): List<KeyboardProfile> =
-        AppProfilePersistenceCodec.decodeProfiles(preferences.getString(KEY_PROFILES, null))
+    @Volatile
+    private var cachedProfiles: Pair<String?, List<KeyboardProfile>>? = null
 
-    override fun bindings(): List<AppProfileBinding> =
-        AppProfilePersistenceCodec.decodeBindings(preferences.getString(KEY_BINDINGS, null))
+    @Volatile
+    private var cachedBindings: Pair<String?, List<AppProfileBinding>>? = null
+
+    override fun profiles(): List<KeyboardProfile> {
+        val raw = preferences.getString(KEY_PROFILES, null)
+        val cached = cachedProfiles
+        if (cached != null && (cached.first === raw || cached.first == raw)) {
+            return cached.second
+        }
+        val decoded = AppProfilePersistenceCodec.decodeProfiles(raw)
+        cachedProfiles = raw to decoded
+        return decoded
+    }
+
+    override fun bindings(): List<AppProfileBinding> {
+        val raw = preferences.getString(KEY_BINDINGS, null)
+        val cached = cachedBindings
+        if (cached != null && (cached.first === raw || cached.first == raw)) {
+            return cached.second
+        }
+        val decoded = AppProfilePersistenceCodec.decodeBindings(raw)
+        cachedBindings = raw to decoded
+        return decoded
+    }
 
     override fun saveProfile(profile: KeyboardProfile) {
         require(profile.id.isNotBlank() && profile.name.isNotBlank())
         val updated = (profiles().filterNot { it.id == profile.id } + profile)
-        preferences.edit { putString(KEY_PROFILES, gson.toJson(updated)) }
+        val json = GSON.toJson(updated)
+        preferences.edit { putString(KEY_PROFILES, json) }
+        cachedProfiles = json to updated
     }
 
     override fun deleteProfile(profileId: String) {
         require(profileId.isNotBlank())
-        preferences.edit {
-            putString(KEY_PROFILES, gson.toJson(profiles().filterNot { it.id == profileId }))
-        }
+        val updated = profiles().filterNot { it.id == profileId }
+        val json = GSON.toJson(updated)
+        preferences.edit { putString(KEY_PROFILES, json) }
+        cachedProfiles = json to updated
     }
 
     override fun bind(packageName: String, profileId: String) {
@@ -41,19 +65,23 @@ class SharedPreferencesAppProfileStore(context: Context) : AppProfileStore {
         val normalizedPackage = packageName.trim()
         val updated = bindings().filterNot { it.packageName == normalizedPackage } +
             AppProfileBinding(normalizedPackage, profileId)
-        preferences.edit { putString(KEY_BINDINGS, gson.toJson(updated)) }
+        val json = GSON.toJson(updated)
+        preferences.edit { putString(KEY_BINDINGS, json) }
+        cachedBindings = json to updated
     }
 
     override fun removeBinding(packageName: String) {
-        preferences.edit {
-            putString(KEY_BINDINGS, gson.toJson(bindings().filterNot { it.packageName == packageName }))
-        }
+        val updated = bindings().filterNot { it.packageName == packageName }
+        val json = GSON.toJson(updated)
+        preferences.edit { putString(KEY_BINDINGS, json) }
+        cachedBindings = json to updated
     }
 
     companion object {
         private const val PREFS_NAME = "app_profiles"
         private const val KEY_PROFILES = "profiles"
         private const val KEY_BINDINGS = "bindings"
+        private val GSON = Gson()
     }
 }
 

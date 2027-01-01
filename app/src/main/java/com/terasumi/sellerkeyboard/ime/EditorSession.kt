@@ -44,7 +44,6 @@ data class EditorSession(
     val preferredReplyPackId: String?,
     val languageMode: KeyboardLanguageMode,
     val activeSurface: ActiveImeSurface,
-    val candidateSource: ContextStripSource,
     val supportedMimeTypes: Set<String>,
     val privacy: EditorPrivacyPolicy
 ) {
@@ -65,7 +64,6 @@ data class EditorSession(
             preferredReplyPackId = null,
             languageMode = KeyboardLanguageMode.VIETNAMESE_ENGLISH,
             activeSurface = ActiveImeSurface.KEYBOARD,
-            candidateSource = ContextStripSource.NONE,
             supportedMimeTypes = emptySet(),
             privacy = EditorPrivacyPolicy.resolve(isPassword = false, hasEditor = false)
         )
@@ -126,7 +124,6 @@ object EditorSessionResolver {
             preferredReplyPackId = request.preferredReplyPackId,
             languageMode = request.languageMode,
             activeSurface = ActiveImeSurface.KEYBOARD,
-            candidateSource = ContextStripSource.NONE,
             supportedMimeTypes = request.supportedMimeTypes,
             privacy = policy.privacy
         )

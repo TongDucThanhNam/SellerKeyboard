@@ -1,14 +1,14 @@
 package com.terasumi.sellerkeyboard.database
 
 import android.content.ContentValues
+import android.database.Cursor
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.terasumi.sellerkeyboard.seller.ReplySortMode
 import com.terasumi.sellerkeyboard.seller.SellerReplyTemplate
 import com.terasumi.sellerkeyboard.seller.SellerSearchNormalizer
-import com.terasumi.sellerkeyboard.seller.ReplySortMode
 
 class SellerReplyTemplateDao(private val dbHelper: DatabaseHelper) {
-    private val gson = Gson()
 
     fun upsert(template: SellerReplyTemplate): Boolean {
         val values = template.toValues()
@@ -26,7 +26,7 @@ class SellerReplyTemplateDao(private val dbHelper: DatabaseHelper) {
         val values = ContentValues().apply {
             put(SellerReplyTemplateTable.COLUMN_TITLE, title)
             put(SellerReplyTemplateTable.COLUMN_BODY, body)
-            put(SellerReplyTemplateTable.COLUMN_MEDIA_URLS, gson.toJson(mediaUrls))
+            put(SellerReplyTemplateTable.COLUMN_MEDIA_URLS, encodeStringList(mediaUrls))
             put(SellerReplyTemplateTable.COLUMN_UPDATED_AT, System.currentTimeMillis())
         }
         val updated = dbHelper.writableDatabase.update(
@@ -53,6 +53,12 @@ class SellerReplyTemplateDao(private val dbHelper: DatabaseHelper) {
         profileId: String? = null,
         preferredReplyPackId: String? = null
     ): List<SellerReplyTemplate> {
+        val boundedLimit = limit.coerceIn(1, MAX_QUERY_ROWS)
+        val normalizedQuery = SellerSearchNormalizer.normalize(query)
+        val hasPreferredPack = !preferredReplyPackId.isNullOrBlank()
+        val canPushLimitToSql = normalizedQuery.isEmpty() && profileId == null && !hasPreferredPack
+        val sqlLimit = if (canPushLimitToSql) boundedLimit else MAX_QUERY_ROWS
+
         val cursor = dbHelper.readableDatabase.query(
             SellerReplyTemplateTable.TABLE_NAME,
             ALL_COLUMNS,
@@ -61,23 +67,30 @@ class SellerReplyTemplateDao(private val dbHelper: DatabaseHelper) {
             null,
             null,
             sortMode.orderByClause(),
-            MAX_QUERY_ROWS.toString()
+            sqlLimit.toString()
         )
-        return cursor.use { result ->
-            buildList {
-                while (result.moveToNext()) add(result.toTemplate())
+        val matches = cursor.use { result ->
+            val list = ArrayList<SellerReplyTemplate>(minOf(result.count, boundedLimit))
+            while (result.moveToNext()) {
+                val template = result.toTemplate()
+                if (profileId != null && template.profileIds.isNotEmpty() && profileId !in template.profileIds) {
+                    continue
+                }
+                if (normalizedQuery.isNotEmpty() &&
+                    !SellerSearchNormalizer.matchesNormalized(template, normalizedQuery)
+                ) {
+                    continue
+                }
+                list.add(template)
+                if (!hasPreferredPack && list.size >= boundedLimit) break
             }
-        }.asSequence()
-            .filter { template ->
-                profileId == null || template.profileIds.isEmpty() || profileId in template.profileIds
-            }
-            .filter { SellerSearchNormalizer.matches(it, query) }
-            .toList()
-            .let { matching ->
-                if (preferredReplyPackId.isNullOrBlank()) matching
-                else matching.sortedByDescending { it.replyPackId == preferredReplyPackId }
-            }
-            .take(limit.coerceIn(1, MAX_QUERY_ROWS))
+            list
+        }
+        return if (!hasPreferredPack) {
+            matches
+        } else {
+            matches.sortedByDescending { it.replyPackId == preferredReplyPackId }.take(boundedLimit)
+        }
     }
 
     fun findById(id: String): SellerReplyTemplate? {
@@ -154,47 +167,64 @@ class SellerReplyTemplateDao(private val dbHelper: DatabaseHelper) {
         put(SellerReplyTemplateTable.COLUMN_TITLE, title)
         put(SellerReplyTemplateTable.COLUMN_BODY, body)
         put(SellerReplyTemplateTable.COLUMN_CATEGORY, category)
-        put(SellerReplyTemplateTable.COLUMN_TAGS, gson.toJson(tags))
+        put(SellerReplyTemplateTable.COLUMN_TAGS, encodeStringList(tags))
         put(SellerReplyTemplateTable.COLUMN_FAVORITE, if (favorite) 1 else 0)
         put(SellerReplyTemplateTable.COLUMN_USAGE_COUNT, usageCount)
         put(SellerReplyTemplateTable.COLUMN_SHORTCUT, shortcut)
-        put(SellerReplyTemplateTable.COLUMN_MEDIA_URLS, gson.toJson(mediaUrls))
+        put(SellerReplyTemplateTable.COLUMN_MEDIA_URLS, encodeStringList(mediaUrls))
         put(SellerReplyTemplateTable.COLUMN_REPLY_PACK_ID, replyPackId)
-        put(SellerReplyTemplateTable.COLUMN_PROFILE_IDS, gson.toJson(profileIds))
+        put(SellerReplyTemplateTable.COLUMN_PROFILE_IDS, encodeStringList(profileIds))
         put(SellerReplyTemplateTable.COLUMN_ARCHIVED, if (archived) 1 else 0)
         put(SellerReplyTemplateTable.COLUMN_CREATED_AT, createdAtMillis)
         put(SellerReplyTemplateTable.COLUMN_UPDATED_AT, updatedAtMillis)
     }
 
-    private fun android.database.Cursor.toTemplate() = SellerReplyTemplate(
-        id = getString(getColumnIndexOrThrow(SellerReplyTemplateTable.COLUMN_ID)),
-        title = getString(getColumnIndexOrThrow(SellerReplyTemplateTable.COLUMN_TITLE)),
-        body = getString(getColumnIndexOrThrow(SellerReplyTemplateTable.COLUMN_BODY)),
-        category = getString(getColumnIndexOrThrow(SellerReplyTemplateTable.COLUMN_CATEGORY)),
-        tags = stringList(getString(getColumnIndexOrThrow(SellerReplyTemplateTable.COLUMN_TAGS))),
-        favorite = getInt(getColumnIndexOrThrow(SellerReplyTemplateTable.COLUMN_FAVORITE)) == 1,
-        usageCount = getLong(getColumnIndexOrThrow(SellerReplyTemplateTable.COLUMN_USAGE_COUNT)),
-        shortcut = getString(getColumnIndexOrThrow(SellerReplyTemplateTable.COLUMN_SHORTCUT)),
-        mediaUrls = stringList(
-            getString(getColumnIndexOrThrow(SellerReplyTemplateTable.COLUMN_MEDIA_URLS))
-        ),
-        replyPackId = getString(
-            getColumnIndexOrThrow(SellerReplyTemplateTable.COLUMN_REPLY_PACK_ID)
-        ),
-        profileIds = stringList(
-            getString(getColumnIndexOrThrow(SellerReplyTemplateTable.COLUMN_PROFILE_IDS))
-        ),
-        archived = getInt(getColumnIndexOrThrow(SellerReplyTemplateTable.COLUMN_ARCHIVED)) == 1,
-        createdAtMillis = getLong(getColumnIndexOrThrow(SellerReplyTemplateTable.COLUMN_CREATED_AT)),
-        updatedAtMillis = getLong(getColumnIndexOrThrow(SellerReplyTemplateTable.COLUMN_UPDATED_AT))
+    private fun Cursor.toTemplate() = SellerReplyTemplate(
+        id = getString(IDX_ID),
+        title = getString(IDX_TITLE),
+        body = getString(IDX_BODY),
+        category = getString(IDX_CATEGORY),
+        tags = stringList(getString(IDX_TAGS)),
+        favorite = getInt(IDX_FAVORITE) == 1,
+        usageCount = getLong(IDX_USAGE_COUNT),
+        shortcut = getString(IDX_SHORTCUT),
+        mediaUrls = stringList(getString(IDX_MEDIA_URLS)),
+        replyPackId = getString(IDX_REPLY_PACK_ID),
+        profileIds = stringList(getString(IDX_PROFILE_IDS)),
+        archived = getInt(IDX_ARCHIVED) == 1,
+        createdAtMillis = getLong(IDX_CREATED_AT),
+        updatedAtMillis = getLong(IDX_UPDATED_AT)
     )
 
-    private fun stringList(json: String): List<String> = runCatching<List<String>> {
-        gson.fromJson(json, object : TypeToken<List<String>>() {}.type)
-    }.getOrDefault(emptyList())
+    private fun encodeStringList(list: List<String>): String =
+        if (list.isEmpty()) "[]" else GSON.toJson(list)
+
+    private fun stringList(json: String?): List<String> {
+        if (json.isNullOrBlank() || json == "[]") return emptyList()
+        return runCatching<List<String>> {
+            GSON.fromJson(json, STRING_LIST_TYPE) ?: emptyList()
+        }.getOrDefault(emptyList())
+    }
 
     private companion object {
         const val MAX_QUERY_ROWS = 500
+        val GSON: Gson = Gson()
+        val STRING_LIST_TYPE = object : TypeToken<List<String>>() {}.type
+
+        const val IDX_ID = 0
+        const val IDX_TITLE = 1
+        const val IDX_BODY = 2
+        const val IDX_CATEGORY = 3
+        const val IDX_TAGS = 4
+        const val IDX_FAVORITE = 5
+        const val IDX_USAGE_COUNT = 6
+        const val IDX_SHORTCUT = 7
+        const val IDX_MEDIA_URLS = 8
+        const val IDX_REPLY_PACK_ID = 9
+        const val IDX_PROFILE_IDS = 10
+        const val IDX_ARCHIVED = 11
+        const val IDX_CREATED_AT = 12
+        const val IDX_UPDATED_AT = 13
 
         fun ReplySortMode.orderByClause(): String = when (this) {
             ReplySortMode.SMART ->

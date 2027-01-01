@@ -40,6 +40,7 @@ internal interface KeyTouchTarget {
     /** The layout for the current shift state, even if it has not been drawn yet. */
     val geometry: KeyboardGeometry
 
+    fun hasAlternatives(key: KeyboardKeyDefinition): Boolean = alternatives(key).isNotEmpty()
     fun alternatives(key: KeyboardKeyDefinition): List<String>
 
     /** Both end the current word; null when there is nothing to drag through. */
@@ -71,6 +72,7 @@ internal class TouchedKey(val bounds: KeyBounds) {
     var isPressed = true
     var highlight by mutableFloatStateOf(1f)
     var popup by mutableFloatStateOf(if (bounds.key.role == KeyboardKeyRole.CHARACTER) 1f else 0f)
+    var fadeJob: Job? = null
 }
 
 /** The row of extra characters above a held key. */
@@ -216,6 +218,7 @@ internal class KeyTouchController(
     fun cancelAll() {
         presses.keys.toList().forEach(::onCancel)
         panel = null
+        touchedKeys.forEach { it.fadeJob?.cancel() }
         touchedKeys = emptyList()
     }
 
@@ -307,10 +310,11 @@ internal class KeyTouchController(
     private fun startHoldingCharacter(press: Press) {
         press.timer?.cancel()
         val bounds = press.bounds
-        val items = target.alternatives(bounds.key)
-        if (items.isEmpty()) return
+        if (!target.hasAlternatives(bounds.key)) return
         press.timer = scope.launch {
             delay(config.alternativesHoldMillis)
+            val items = target.alternatives(bounds.key)
+            if (items.isEmpty()) return@launch
             panel = openPanel(bounds, items, isSticky = false)
             press.touchedKey?.popup = 0f
             target.onFeedback(FeedbackKind.HOLD)
@@ -465,7 +469,16 @@ internal class KeyTouchController(
         val key = TouchedKey(press.bounds)
         press.touchedKey = key
         // The same key again starts anew instead of adding to what is fading.
-        touchedKeys = touchedKeys.filter { it.isPressed || it.bounds.visual != key.bounds.visual } + key
+        val kept = ArrayList<TouchedKey>(touchedKeys.size + 1)
+        for (existing in touchedKeys) {
+            if (!existing.isPressed && existing.bounds.visual == key.bounds.visual) {
+                existing.fadeJob?.cancel()
+            } else {
+                kept.add(existing)
+            }
+        }
+        kept.add(key)
+        touchedKeys = kept
     }
 
     /** Nothing waits for this: the next key can be typed at any time. */
@@ -473,7 +486,7 @@ internal class KeyTouchController(
         val key = press.touchedKey ?: return
         press.touchedKey = null
         key.isPressed = false
-        scope.launch {
+        key.fadeJob = scope.launch {
             val highlight = launch { fadeOut(HIGHLIGHT_FADE_MS) { key.highlight = it } }
             if (key.popup > 0f) {
                 // A quick tap is shorter than the eye needs to read the popup.

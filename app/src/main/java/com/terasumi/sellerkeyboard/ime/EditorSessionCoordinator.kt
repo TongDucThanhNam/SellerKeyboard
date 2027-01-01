@@ -19,10 +19,6 @@ class EditorSessionCoordinator {
         updateActive { it.copy(activeSurface = surface) }
     }
 
-    fun updateCandidateSource(source: ContextStripSource) {
-        updateActive { it.copy(candidateSource = source) }
-    }
-
     fun updateLanguageMode(mode: KeyboardLanguageMode) {
         updateActive { it.copy(languageMode = mode) }
     }

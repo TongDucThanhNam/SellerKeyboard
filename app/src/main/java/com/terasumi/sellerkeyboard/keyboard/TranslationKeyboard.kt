@@ -46,9 +46,13 @@ fun TranslationKeyboard(
     var direction by remember { mutableStateOf(TranslationDirection.VI_TO_EN) }
     var replacedTranslation by remember { mutableStateOf<String?>(null) }
     var draftEditing by remember { mutableStateOf(false) }
-    val translationAvailable = remember(controller) { controller.isAvailableOnThisDevice() }
+    val availability by controller.availability.collectAsState()
+    val translationAvailable = availability == true
     val state by controller.state.collectAsState()
 
+    LaunchedEffect(controller) {
+        controller.loadAvailability()
+    }
     LaunchedEffect(isSensitive) {
         if (isSensitive) controller.cancel()
     }
@@ -145,11 +149,11 @@ fun TranslationKeyboard(
                     onClick = { if (!isSensitive) draftEditing = true },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text(
-                    stringResource(
-                        if (translationAvailable) R.string.translate_model_note else R.string.translate_unavailable
-                    )
-                )
+                when (availability) {
+                    true -> Text(stringResource(R.string.translate_model_note))
+                    false -> Text(stringResource(R.string.translate_unavailable))
+                    null -> Unit
+                }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically

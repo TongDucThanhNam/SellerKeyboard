@@ -11,15 +11,10 @@ class EditorSessionCoordinatorTest {
         coordinator.start(EditorSession.Inactive.copy(id = 41L))
 
         coordinator.updateSurface(ActiveImeSurface.REPLIES)
-        coordinator.updateCandidateSource(ContextStripSource.EXPLICIT_SELLER_WORKFLOW)
         coordinator.updateLanguageMode(KeyboardLanguageMode.ENGLISH)
 
         assertEquals(41L, coordinator.state.value.id)
         assertEquals(ActiveImeSurface.REPLIES, coordinator.state.value.activeSurface)
-        assertEquals(
-            ContextStripSource.EXPLICIT_SELLER_WORKFLOW,
-            coordinator.state.value.candidateSource
-        )
         assertEquals(KeyboardLanguageMode.ENGLISH, coordinator.state.value.languageMode)
 
         coordinator.finish()

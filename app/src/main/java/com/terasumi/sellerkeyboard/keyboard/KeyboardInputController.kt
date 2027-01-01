@@ -137,8 +137,7 @@ internal class KeyboardInputController(
     /** Brings Shift and the suggestions up to date with the text around the cursor. */
     fun refresh() {
         val session = sessionProvider()
-        runtime.update(runtime.state.value.withAutomaticShift(session))
-        requestSuggestions(session)
+        updateAfterEdit(runtime.state.value, session)
     }
 
     fun perform(action: KeyboardAction) {
@@ -151,13 +150,31 @@ internal class KeyboardInputController(
         lastShiftTapTime = result.lastShiftTapTime
         if (!action.editsText()) {
             runtime.update(
-                if (action == KeyboardAction.ReleaseShift) result.state.withAutomaticShift(session) else result.state
+                if (action == KeyboardAction.ReleaseShift) {
+                    result.state.withAutomaticShift(session) { inputConnectionOps.getTextBeforeCursor() }
+                } else {
+                    result.state
+                }
             )
             return
         }
         editCount += 1
-        runtime.update(result.state.withAutomaticShift(session))
-        requestSuggestions(session)
+        updateAfterEdit(result.state, session)
+    }
+
+    /** Shares a single getTextBeforeCursor() read across auto-caps and suggestion parsing. */
+    private fun updateAfterEdit(nextState: KeyboardRuntimeState, session: EditorSession) {
+        var loaded = false
+        var cachedBefore: CharSequence? = null
+        val textBefore: () -> CharSequence? = {
+            if (!loaded) {
+                cachedBefore = inputConnectionOps.getTextBeforeCursor()
+                loaded = true
+            }
+            cachedBefore
+        }
+        runtime.update(nextState.withAutomaticShift(session, textBefore))
+        requestSuggestions(session, textBefore)
     }
 
     /** Leaves the word being typed in the editor, before something other than a key edits it. */
@@ -185,7 +202,10 @@ internal class KeyboardInputController(
         if (isKeyboardVisible()) refresh()
     }
 
-    private fun KeyboardRuntimeState.withAutomaticShift(session: EditorSession): KeyboardRuntimeState {
+    private fun KeyboardRuntimeState.withAutomaticShift(
+        session: EditorSession,
+        textBefore: () -> CharSequence?
+    ): KeyboardRuntimeState {
         val policy = session.policy()
         if (shiftMode == ShiftMode.CAPS_LOCK || shiftMode == ShiftMode.HELD || !policy.canAutoCapitalize) return this
         val modes = EditorCapsModeRequest.fromInputType(session.inputType)
@@ -193,17 +213,17 @@ internal class KeyboardInputController(
             modes == 0 -> false
             // Some editors keep reporting sentence caps until the first word is committed.
             telex.isComposing -> modes and TextUtils.CAP_MODE_CHARACTERS != 0
-            else -> inputConnectionOps.getTextBeforeCursor()
+            else -> textBefore()
                 ?.let { AutoCapitalization.shouldCapitalize(it, modes) }
                 ?: (inputConnectionOps.getCursorCapsMode(modes) != 0)
         }
         return copy(shiftMode = if (capitalize) ShiftMode.ONE_SHOT else ShiftMode.LOWERCASE)
     }
 
-    private fun requestSuggestions(session: EditorSession) {
+    private fun requestSuggestions(session: EditorSession, textBefore: () -> CharSequence?) {
         // With a connected keyboard there is no strip to show them in.
         if (session.privacy.isSensitive || !isKeyboardVisible()) return
-        val context = TokenContextParser.parse(inputConnectionOps.getTextBeforeCursor())
+        val context = TokenContextParser.parse(textBefore())
         observer.onTextChanged(
             session,
             CandidateQuery(
