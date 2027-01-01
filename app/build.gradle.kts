@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.gradle.api.tasks.testing.Test
 
 plugins {
@@ -11,6 +12,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// The upload key and its passwords stay out of git; see keystore.properties.example.
+// Without them the release build is left unsigned.
+val uploadKey = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.reader()?.use { load(it) }
+}
+val hasUploadKey = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    .all { !uploadKey.getProperty(it).isNullOrBlank() }
 
 android {
     namespace = "com.terasumi.sellerkeyboard"
@@ -30,6 +38,17 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasUploadKey) {
+            create("upload") {
+                storeFile = file(uploadKey.getProperty("storeFile"))
+                storePassword = uploadKey.getProperty("storePassword")
+                keyAlias = uploadKey.getProperty("keyAlias")
+                keyPassword = uploadKey.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         create("upgradeFixture") {
             initWith(getByName("debug"))
@@ -38,6 +57,7 @@ android {
             isDebuggable = true
         }
         release {
+            signingConfig = signingConfigs.findByName("upload")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

@@ -28,3 +28,8 @@ local.properties
 
 # Regenerable verification & benchmark evidence dumps
 /docs/evidence/
+
+# Upload key for Google Play
+keystore.properties
+*.jks
+*.keystore
