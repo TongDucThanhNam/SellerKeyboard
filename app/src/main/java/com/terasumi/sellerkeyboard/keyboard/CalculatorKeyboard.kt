@@ -241,4 +241,5 @@ internal val DELETE_KEY = KeyboardKeyDefinition(
 )
 
 private const val PAD_ROWS = 4
-private val MIN_PAD_PITCH = 40.dp
+/** The most that fits under the fields of a formula without making the keyboard taller. */
+private val MIN_PAD_PITCH = 38.dp

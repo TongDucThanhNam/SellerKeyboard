@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.terasumi.sellerkeyboard.R
 import com.terasumi.sellerkeyboard.database.DatabaseHelper
@@ -404,6 +405,20 @@ class SellerKeyboardServiceTest {
         rule.onAllNodes(hasContentDescription("1")).assertCountEquals(0)
         ime.type("tooi")
         assertEquals("tôi", ime.text)
+    }
+
+    @Test
+    fun everyPanel_isAsTallAsTheLetters() {
+        val ime = ImeHarness(rule, inputType = InputType.TYPE_CLASS_TEXT)
+        val roomForTheApp = ime.editor.height
+        ActiveImeSurface.entries.forEach { surface ->
+            ime.open(surface)
+            assertEquals("$surface", roomForTheApp, ime.editor.height)
+        }
+        ime.open(ActiveImeSurface.CALCULATOR)
+        rule.onNode(hasText("Seller")).performClick()
+        rule.onNode(hasText("Seller")).assertDoesNotExist()
+        assertEquals("Seller formulas", roomForTheApp, ime.editor.height)
     }
 
     @Test

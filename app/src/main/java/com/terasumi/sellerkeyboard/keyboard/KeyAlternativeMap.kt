@@ -16,6 +16,7 @@ object KeyAlternativeMap {
         "'" to listOf("‘", "’", "\""),
         "/" to listOf("\\", "|"),
         "$" to listOf("₫", "€", "£", "¥"),
+        "₫" to listOf("$", "€", "£", "¥"),
         "0" to listOf("°"),
         "%" to listOf("‰"),
         "?" to listOf("¿"),

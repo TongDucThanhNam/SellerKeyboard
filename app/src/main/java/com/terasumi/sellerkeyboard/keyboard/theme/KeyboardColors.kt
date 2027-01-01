@@ -3,14 +3,16 @@ package com.terasumi.sellerkeyboard.keyboard.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-/** Colors of the keyboard window. Text and icons use [iconColor] except on the action key. */
+/** Colors of the keyboard window. Text and icons use [iconColor] unless their surface has its own. */
 @Immutable
 data class KeyboardColors(
     /** Raised surfaces inside panels, such as calculator operators. */
     val keyBackground: Color,
-    /** Shift, delete and the layout switches. */
+    /** Shift, delete, Enter, the layout switches and the signs beside the space bar. */
     val keyAltBackground: Color,
-    /** Enter and other primary actions. */
+    /** Text and icons on [keyAltBackground]. */
+    val onAltColor: Color,
+    /** Primary actions of the panels, and whatever is selected. */
     val keyActionBackground: Color,
     val keyboardBackground: Color,
     /** Letters and the space bar. */
@@ -23,40 +25,47 @@ data class KeyboardColors(
     val popupBackground: Color,
     /** Drawn over a key while it is held. */
     val pressedOverlay: Color,
-    val keyShadow: Color
+    /** Below everything that floats. */
+    val keyShadow: Color,
+    /** Sets the keys apart where their own color hardly does. */
+    val keyEdge: Color = Color.Transparent
 )
 
+/** Used before Android 12, which has no colors from the wallpaper. */
 val LightKeyboardColors = KeyboardColors(
-    keyBackground = Color(0xFFDCE2EE),
-    keyAltBackground = Color(0xFFCBD3E3),
-    keyActionBackground = Color(0xFF2B5BD7),
-    keyboardBackground = Color(0xFFE9ECF3),
+    keyBackground = Color(0xFFE1E2EC),
+    keyAltBackground = Color(0xFFDDE2F9),
+    onAltColor = Color(0xFF414659),
+    keyActionBackground = Color(0xFF435E91),
+    keyboardBackground = Color(0xFFEEEDF4),
     spaceBarBackground = Color(0xFFFFFFFF),
-    iconColor = Color(0xFF1A1C22),
+    iconColor = Color(0xFF1A1B21),
     onActionColor = Color(0xFFFFFFFF),
-    hintColor = Color(0xFF6A7080),
+    hintColor = Color(0xFF5D5E67),
     popupBackground = Color(0xFFFFFFFF),
-    pressedOverlay = Color(0x1F1A1C22),
+    pressedOverlay = Color(0x1A1A1B21),
     keyShadow = Color(0x331A2340)
 )
 
 val DarkKeyboardColors = KeyboardColors(
-    keyBackground = Color(0xFF3A3F4B),
-    keyAltBackground = Color(0xFF282C35),
-    keyActionBackground = Color(0xFFA8C1FF),
-    keyboardBackground = Color(0xFF16181D),
-    spaceBarBackground = Color(0xFF383C46),
-    iconColor = Color(0xFFECEEF4),
-    onActionColor = Color(0xFF0F2557),
-    hintColor = Color(0xFFA6ACBA),
-    popupBackground = Color(0xFF4A505D),
-    pressedOverlay = Color(0x33FFFFFF),
+    keyBackground = Color(0xFF373940),
+    keyAltBackground = Color(0xFF3F4759),
+    onAltColor = Color(0xFFDBE2F9),
+    keyActionBackground = Color(0xFFADC7FF),
+    keyboardBackground = Color(0xFF1D1F26),
+    spaceBarBackground = Color(0xFF373940),
+    iconColor = Color(0xFFE3E2E6),
+    onActionColor = Color(0xFF0F2F60),
+    hintColor = Color(0xFFC4C6D0),
+    popupBackground = Color(0xFF50535C),
+    pressedOverlay = Color(0x1AE3E2E6),
     keyShadow = Color(0x66000000)
 )
 
 val HighContrastLightKeyboardColors = KeyboardColors(
     keyBackground = Color.White,
     keyAltBackground = Color(0xFFE6E6E6),
+    onAltColor = Color.Black,
     keyActionBackground = Color(0xFFFFD600),
     keyboardBackground = Color(0xFFF2F2F2),
     spaceBarBackground = Color.White,
@@ -65,12 +74,14 @@ val HighContrastLightKeyboardColors = KeyboardColors(
     hintColor = Color(0xFF303030),
     popupBackground = Color.White,
     pressedOverlay = Color(0x40000000),
-    keyShadow = Color.Black
+    keyShadow = Color.Black,
+    keyEdge = Color.Black
 )
 
 val HighContrastDarkKeyboardColors = KeyboardColors(
     keyBackground = Color.Black,
     keyAltBackground = Color(0xFF202020),
+    onAltColor = Color.White,
     keyActionBackground = Color(0xFF005FCC),
     keyboardBackground = Color.Black,
     spaceBarBackground = Color(0xFF101010),
@@ -79,5 +90,6 @@ val HighContrastDarkKeyboardColors = KeyboardColors(
     hintColor = Color(0xFFD0D0D0),
     popupBackground = Color(0xFF303030),
     pressedOverlay = Color(0x59FFFFFF),
-    keyShadow = Color(0xFF8A8A8A)
+    keyShadow = Color(0xFF8A8A8A),
+    keyEdge = Color(0xFF8A8A8A)
 )

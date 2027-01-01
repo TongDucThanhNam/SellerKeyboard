@@ -48,14 +48,15 @@ object KeyboardLayoutResolver {
             session.fieldKind == InputFieldKind.SIGNED_DECIMAL -> SIGNED_NUMBER_LAYOUT
             session.fieldKind == InputFieldKind.DATE_TIME -> DATE_TIME_LAYOUT
             session.fieldKind == InputFieldKind.PASSWORD && isNumberClass(session.inputType) -> PIN_LAYOUT
-            state == KeyboardState.NUMBERS -> NUMBER_LAYOUT
-            state == KeyboardState.SYMBOLS -> SYMBOL_LAYOUT
+            state == KeyboardState.NUMBERS -> NUMBER_LAYOUT + listOf(symbolBottomRow(session, ",", "."))
+            state == KeyboardState.SYMBOLS -> SYMBOL_LAYOUT + listOf(symbolBottomRow(session, "<", ">"))
             session.fieldKind == InputFieldKind.EMAIL -> textLayout(state, EMAIL_BOTTOM_ROW, includeNumberRow)
             session.fieldKind == InputFieldKind.URI -> textLayout(state, URI_BOTTOM_ROW, includeNumberRow)
             session.privacy.isSensitive -> textLayout(state, SENSITIVE_BOTTOM_ROW, includeNumberRow)
             else -> textLayout(state, DEFAULT_BOTTOM_ROW, includeNumberRow)
         }
 
+        val isPad = labels.maxOf { it.size } <= MAX_PAD_COLUMNS
         return KeyboardLayoutModel(
             id = "${session.fieldKind.name.lowercase()}-${state.name.lowercase()}",
             rows = labels.mapIndexed { rowIndex, row ->
@@ -65,7 +66,11 @@ object KeyboardLayoutResolver {
                         row = rowIndex,
                         column = columnIndex,
                         enterDescription = EditorActionPresentation.contentDescription(session)
-                    )
+                    ).let { key ->
+                        // The signs beside the space bar are no letters, and look like Shift.
+                        val isSign = !isPad && rowIndex == labels.lastIndex && key.role == KeyboardKeyRole.CHARACTER
+                        if (isSign) key.copy(isMuted = true) else key
+                    }
                 }
             }
         )
@@ -166,6 +171,13 @@ object KeyboardLayoutResolver {
         }
     }
 
+    /** Like the bottom row of the letters, so that the space bar stays where it is. */
+    private fun symbolBottomRow(session: EditorSession, left: String, right: String): List<String> {
+        val hasEmoji = !session.privacy.isSensitive &&
+            session.fieldKind != InputFieldKind.EMAIL && session.fieldKind != InputFieldKind.URI
+        return listOfNotNull("?ABC", left, "emoji".takeIf { hasEmoji }, "space", right, "enter")
+    }
+
     private fun isNumberClass(inputType: Int): Boolean =
         inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_NUMBER
 
@@ -176,15 +188,13 @@ object KeyboardLayoutResolver {
 
     private val NUMBER_LAYOUT = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
-        listOf("@", "#", "$", "_", "&", "-", "+", "(", ")", "/"),
-        listOf("symbols", "*", "\"", "'", ":", ";", "!", "?", "delete"),
-        listOf("?ABC", ",", "space", ".", "enter")
+        listOf("@", "#", "₫", "_", "&", "-", "+", "(", ")", "/"),
+        listOf("symbols", "*", "\"", "'", ":", ";", "!", "?", "delete")
     )
     private val SYMBOL_LAYOUT = listOf(
         listOf("~", "`", "|", "•", "√", "π", "÷", "×", "§", "∆"),
         listOf("£", "€", "$", "¢", "^", "°", "=", "{", "}", "\\"),
-        listOf("123?", "%", "©", "®", "™", "✓", "[", "]", "delete"),
-        listOf("?ABC", "<", "space", ">", "enter")
+        listOf("123?", "%", "©", "®", "™", "✓", "[", "]", "delete")
     )
     // Four columns. "00" and "000" are there because Vietnamese prices end in them.
     private val INTEGER_LAYOUT = listOf(

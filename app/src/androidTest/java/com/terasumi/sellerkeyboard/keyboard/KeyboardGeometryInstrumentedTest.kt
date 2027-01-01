@@ -28,7 +28,7 @@ class KeyboardGeometryInstrumentedTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun standardPortraitAndOneHanded_primaryKeysRemainAtLeast48DpTall() {
+    fun standardPortraitAndOneHanded_primaryKeysAreAsTallAsOnGboard() {
         val initialLayout = KeyboardLayoutResolver.resolve(
             session = EditorSession.Inactive,
             state = KeyboardState.NOCAPS,
@@ -105,7 +105,7 @@ class KeyboardGeometryInstrumentedTest {
                 )
         }
         composeRule.onNodeWithContentDescription("q")
-            .assertHeightIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(45.dp)
             .assertHasClickAction()
             .performClick()
         composeRule.onNodeWithContentDescription("a")

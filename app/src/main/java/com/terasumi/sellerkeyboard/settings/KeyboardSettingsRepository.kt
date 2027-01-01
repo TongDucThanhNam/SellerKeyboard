@@ -121,7 +121,7 @@ class KeyboardSettingsRepository(context: Context) {
         set(value) = prefs.edit { putBoolean(PREF_DOUBLE_SPACE_PERIOD, value) }
 
     var symbolHints: Boolean
-        get() = prefs.getBoolean(PREF_SYMBOL_HINTS, true)
+        get() = prefs.getBoolean(PREF_SYMBOL_HINTS, false)
         set(value) = prefs.edit { putBoolean(PREF_SYMBOL_HINTS, value) }
 
     var holdMillis: Int

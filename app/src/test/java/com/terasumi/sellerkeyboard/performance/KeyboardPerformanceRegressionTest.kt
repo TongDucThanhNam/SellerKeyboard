@@ -166,7 +166,7 @@ class KeyboardPerformanceRegressionTest {
         )
         val geo = KeyboardGeometry.resolve(
             KeyboardLayoutResolver.resolve(session, KeyboardState.NOCAPS, true).rows,
-            KeyboardDimensions(1080f, 160f, 140f, 15f, 24f)
+            KeyboardDimensions.even(1080f, rowPitch = 160f, horizontalGap = 15f, verticalGap = 24f, numberRowPitch = 140f)
         )
         var alternativesCalls = 0
         var activeFades = 0

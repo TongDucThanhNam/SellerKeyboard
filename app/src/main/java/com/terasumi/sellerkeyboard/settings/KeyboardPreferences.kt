@@ -27,7 +27,7 @@ data class KeyboardPreferences(
     val modernTonePlacement: Boolean = false,
     val doubleSpacePeriod: Boolean = true,
     /** Small symbols on the letter keys, typed by holding the key. */
-    val symbolHints: Boolean = true,
+    val symbolHints: Boolean = false,
     /** How long a key is held before it offers its other characters. */
     val holdMillis: Int = DEFAULT_HOLD_MILLIS
 ) {

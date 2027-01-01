@@ -23,6 +23,30 @@ class KeyboardContrastTest {
         }
     }
 
+    @Test
+    fun everyTheme_keepsTheTextOfItsKeysReadable() {
+        listOf(
+            LightKeyboardColors,
+            DarkKeyboardColors,
+            HighContrastLightKeyboardColors,
+            HighContrastDarkKeyboardColors
+        ).forEach { colors ->
+            listOf(
+                colors.iconColor to colors.spaceBarBackground,
+                colors.iconColor to colors.keyBackground,
+                colors.iconColor to colors.keyboardBackground,
+                colors.iconColor to colors.popupBackground,
+                colors.onAltColor to colors.keyAltBackground,
+                colors.onActionColor to colors.keyActionBackground,
+                colors.hintColor to colors.spaceBarBackground,
+                colors.hintColor to colors.keyboardBackground
+            ).forEach { (text, background) ->
+                val ratio = contrastRatio(text, background)
+                assertTrue("contrast=$ratio of $text on $background", ratio >= 4.5)
+            }
+        }
+    }
+
     private fun contrastRatio(foreground: Color, background: Color): Double {
         val lighter = max(relativeLuminance(foreground), relativeLuminance(background))
         val darker = min(relativeLuminance(foreground), relativeLuminance(background))

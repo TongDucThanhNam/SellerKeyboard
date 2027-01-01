@@ -5,6 +5,7 @@ import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import com.terasumi.sellerkeyboard.HomeActivity
 import com.terasumi.sellerkeyboard.autofill.InlineAutofillController
 import com.terasumi.sellerkeyboard.clipboard.ClipboardRepository
@@ -68,6 +69,9 @@ internal interface KeyboardHost {
     /** Inserts a picture that belongs to a saved reply, and returns whether the app took it. */
     fun commitStoredPicture(picture: File): Boolean
     fun openSettings()
+
+    /** Lets the bar of the system below the keys look like a part of the keyboard. */
+    fun paintNavigationBar(color: Color, isDark: Boolean) = Unit
 
     /** Opens the app where replies and products are written. */
     fun openApp()

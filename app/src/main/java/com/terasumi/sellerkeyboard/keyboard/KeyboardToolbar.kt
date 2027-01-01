@@ -229,7 +229,7 @@ internal fun ToolbarButton(
 ) {
     // Read while drawing only, so its animation composes nothing again.
     val selection = animateFloatAsState(if (isSelected) 1f else 0f, tween(SELECT_MILLIS), label = "selected")
-    val restTint = if (isEnabled) colors.iconColor.copy(alpha = 0.8f) else colors.hintColor.copy(alpha = 0.4f)
+    val restTint = if (isEnabled) colors.iconColor else colors.hintColor.copy(alpha = 0.4f)
     Box(
         modifier = modifier
             .fillMaxHeight()

@@ -257,12 +257,14 @@ internal fun InImeTextEntry(
         }
     }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val hasNumberRow = rows.size > 4
-        val lettersHeight = if (hasNumberRow) maxHeight - numberRowPitch(typing.style.heightPreset) else maxHeight
+        val style = typing.style.copy(oneHandedSide = OneHandedSide.OFF)
+        // The regular sizes, unless the panel shows something above the keys.
+        val regularHeight = KeySizes.of(style.heightPreset, style.isLandscape, style.hasNumberRow).height
+        val rowPitch = if (maxHeight > regularHeight - 1.dp) null else maxHeight / visibleRows(rows, style.isLandscape).size
         KeyboardKeys(
             rows = { rows },
             isCapsLockOn = { runtime.shiftMode == ShiftMode.CAPS_LOCK },
-            style = typing.style.copy(rowPitch = lettersHeight / 4, oneHandedSide = OneHandedSide.OFF),
+            style = style.copy(rowPitch = rowPitch),
             spaceBar = SpaceBarLabel(),
             input = input
         )

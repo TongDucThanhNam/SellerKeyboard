@@ -492,7 +492,13 @@ class KeyTouchControllerTest {
         override val geometry: KeyboardGeometry
             get() = KeyboardGeometry.resolve(
                 KeyboardLayoutResolver.resolve(session, state, includeNumberRow = true).rows,
-                KeyboardDimensions(WIDTH, 160f, 140f, 15f, 24f)
+                KeyboardDimensions.even(
+                    width = WIDTH,
+                    rowPitch = 160f,
+                    horizontalGap = 15f,
+                    verticalGap = 24f,
+                    numberRowPitch = 140f
+                )
             )
 
         val touch = KeyTouchController(

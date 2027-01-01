@@ -1,7 +1,6 @@
 package com.terasumi.sellerkeyboard.keyboard
 
 import android.content.res.Configuration
-import android.text.InputType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -36,12 +36,11 @@ import com.terasumi.sellerkeyboard.feedback.FeedbackKind
 import com.terasumi.sellerkeyboard.ime.ActiveImeSurface
 import com.terasumi.sellerkeyboard.ime.CursorTrack
 import com.terasumi.sellerkeyboard.ime.EditorSession
-import com.terasumi.sellerkeyboard.ime.InputFieldKind
 import com.terasumi.sellerkeyboard.ime.acceptsPictures
 import com.terasumi.sellerkeyboard.ime.policy
 import com.terasumi.sellerkeyboard.keyboard.theme.KeyboardColors
 import com.terasumi.sellerkeyboard.keyboard.theme.KeyboardTheme
-import com.terasumi.sellerkeyboard.keyboard.theme.keyboardColors
+import com.terasumi.sellerkeyboard.keyboard.theme.rememberKeyboardColors
 import com.terasumi.sellerkeyboard.keyboard.theme.usesDarkTheme
 import com.terasumi.sellerkeyboard.performance.AndroidPerformanceTracer
 import com.terasumi.sellerkeyboard.performance.trace
@@ -56,7 +55,8 @@ private const val ENGLISH = "English"
 internal fun KeyboardContent(host: KeyboardHost) {
     val preferences = host.preferences
     val isDark = usesDarkTheme(preferences, isSystemInDarkTheme())
-    val colors = keyboardColors(isDark, preferences.highContrast)
+    val colors = rememberKeyboardColors(isDark, preferences.highContrast)
+    LaunchedEffect(host, colors, isDark) { host.paintNavigationBar(colors.keyboardBackground, isDark) }
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val page = KeyboardPage.of(host.session.activeSurface)
     var surfaceBeforeVoice by remember { mutableStateOf(ActiveImeSurface.KEYBOARD) }
@@ -77,26 +77,11 @@ internal fun KeyboardContent(host: KeyboardHost) {
     }
 
     val navBarHeight = navigationBarHeight()
-    val isFourRowMode by remember(host) {
-        derivedStateOf {
-            when (host.runtime.toKeyboardState()) {
-                KeyboardState.NUMBERS, KeyboardState.SYMBOLS -> true
-                else -> false
-            }
-        }
-    }
-    val fixedHeight = if (page != KeyboardPage.Calculator) {
-        val bodyHeight = if (page == KeyboardPage.Keyboard) {
-            val hasFiveRows = preferences.numberRow && !isLandscape &&
-                !isPadField(host.session) && !isFourRowMode
-            keyRowPitch(preferences.heightPreset, isLandscape) * 4 +
-                if (hasFiveRows) numberRowPitch(preferences.heightPreset) else 0.dp
-        } else {
-            panelHeight(preferences, isLandscape)
-        }
-        KEYBOARD_STRIP_HEIGHT + bodyHeight + imeBottomPadding(navBarHeight)
-    } else {
+    // Every page is as tall as the letters, so that switching never moves the app behind.
+    val fixedHeight = if (page == KeyboardPage.Calculator) {
         null
+    } else {
+        KEYBOARD_STRIP_HEIGHT + panelHeight(preferences, isLandscape) + imeBottomPadding(navBarHeight)
     }
     KeyboardTheme(colors, isDark) {
         Column(
@@ -105,7 +90,15 @@ internal fun KeyboardContent(host: KeyboardHost) {
                 .then(if (fixedHeight != null) Modifier.height(fixedHeight) else Modifier)
                 .background(colors.keyboardBackground)
                 .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
-                .padding(bottom = imeBottomPadding(navBarHeight) - keyTouchMargin(navBarHeight))
+                // A fixed height has the room below the keys in it. Rounding both could cut the keys.
+                // Otherwise the letters, which stay below the panel, bring their part of it along.
+                .padding(
+                    bottom = if (fixedHeight == null) {
+                        imeBottomPadding(navBarHeight) - keyTouchMargin(navBarHeight)
+                    } else {
+                        0.dp
+                    }
+                )
         ) {
             KeyboardStrip(
                 host = host,
@@ -300,6 +293,7 @@ private fun keyStyle(preferences: KeyboardPreferences, colors: KeyboardColors, i
         showBorders = preferences.keyBorders,
         showSymbolHints = preferences.symbolHints,
         heightPreset = preferences.heightPreset,
+        hasNumberRow = preferences.numberRow,
         oneHandedSide = preferences.oneHandedSide,
         holdMillis = preferences.holdMillis
     )
@@ -412,32 +406,19 @@ private fun Panel(
     }
 }
 
-private fun isPadField(session: EditorSession): Boolean = when (session.fieldKind) {
-    InputFieldKind.PHONE,
-    InputFieldKind.INTEGER,
-    InputFieldKind.DECIMAL,
-    InputFieldKind.SIGNED_NUMBER,
-    InputFieldKind.SIGNED_DECIMAL,
-    InputFieldKind.DATE_TIME -> true
-    InputFieldKind.PASSWORD -> session.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_NUMBER
-    else -> false
-}
-
-internal fun panelHeight(preferences: KeyboardPreferences, isLandscape: Boolean): Dp {
-    val pitch = keyRowPitch(preferences.heightPreset, isLandscape)
-    val hasNumberRow = preferences.numberRow && !isLandscape
-    return pitch * 4 + if (hasNumberRow) numberRowPitch(preferences.heightPreset) else 0.dp
-}
+internal fun panelHeight(preferences: KeyboardPreferences, isLandscape: Boolean): Dp =
+    KeySizes.of(preferences.heightPreset, isLandscape, preferences.numberRow).height
 
 @Composable
 private fun navigationBarHeight(): Dp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
 /**
  * Room for the system bar below the keys. With gesture navigation the inset is about 24 dp, but the
- * bar with the hide and switch buttons that Android draws over a keyboard is 48 dp tall.
+ * bar with the hide and switch buttons that Android draws over a keyboard is 48 dp tall. It has no
+ * inset where Android keeps the keyboard above it, and there Gboard leaves a little room of its own.
  */
 internal fun imeBottomPadding(navigationBarHeight: Dp): Dp = when {
-    navigationBarHeight <= 0.dp -> 6.dp
+    navigationBarHeight <= 0.dp -> ROOM_ABOVE_IME_BAR
     navigationBarHeight < IME_BAR_HEIGHT -> IME_BAR_HEIGHT
     else -> navigationBarHeight
 }
@@ -450,6 +431,7 @@ internal fun keyTouchMargin(navigationBarHeight: Dp): Dp =
     if (navigationBarHeight < IME_BAR_HEIGHT) minOf(8.dp, imeBottomPadding(navigationBarHeight)) else 0.dp
 
 private val IME_BAR_HEIGHT = 48.dp
+private val ROOM_ABOVE_IME_BAR = 12.4.dp
 
 @Preview(showSystemUi = true)
 @Composable

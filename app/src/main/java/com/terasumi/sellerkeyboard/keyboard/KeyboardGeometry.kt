@@ -3,6 +3,8 @@ package com.terasumi.sellerkeyboard.keyboard
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import kotlin.math.floor
+import kotlin.math.round
 
 /** A key with the area it is drawn in and the larger area whose touches belong to it. */
 @Immutable
@@ -12,17 +14,50 @@ internal data class KeyBounds(
     val touch: Rect
 )
 
-/** Sizes in pixels. A pitch is the distance between two rows or columns, gap included. */
+/** A row in pixels. [pitch] is the distance to the next row, with the [gap] below the keys. */
+@Immutable
+internal data class KeyRowDimensions(val pitch: Float, val gap: Float)
+
+/** [KeySizes] in pixels, for a surface of a certain width. */
 @Immutable
 internal data class KeyboardDimensions(
     val width: Float,
-    val rowPitch: Float,
-    val numberRowPitch: Float,
+    val topMargin: Float,
+    val sideMargin: Float,
     val horizontalGap: Float,
-    val verticalGap: Float,
+    val row: KeyRowDimensions,
+    val numberRow: KeyRowDimensions,
+    val tallRow: KeyRowDimensions,
+    val bottomRow: KeyRowDimensions,
     /** Empty room below the last row that still belongs to its keys. */
     val bottomMargin: Float = 0f
-)
+) {
+    companion object {
+        /** Equal rows with half a gap above the first and below the last, for the keys of a panel. */
+        fun even(
+            width: Float,
+            rowPitch: Float,
+            horizontalGap: Float,
+            verticalGap: Float,
+            sideMargin: Float = 0f,
+            numberRowPitch: Float = rowPitch,
+            bottomMargin: Float = 0f
+        ): KeyboardDimensions {
+            val row = KeyRowDimensions(rowPitch, verticalGap)
+            return KeyboardDimensions(
+                width = width,
+                topMargin = verticalGap / 2f,
+                sideMargin = sideMargin,
+                horizontalGap = horizontalGap,
+                row = row,
+                numberRow = KeyRowDimensions(numberRowPitch, verticalGap),
+                tallRow = row,
+                bottomRow = KeyRowDimensions(rowPitch - verticalGap / 2f, verticalGap / 2f),
+                bottomMargin = bottomMargin
+            )
+        }
+    }
+}
 
 /**
  * Places the keys of one layout. Touch areas tile the whole surface, so a finger that lands
@@ -51,24 +86,31 @@ internal data class KeyboardGeometry(
             dimensions: KeyboardDimensions
         ): KeyboardGeometry {
             val columns = columnCount(rows)
-            var top = 0f
+            val hasNumberRow = rows.size > MAIN_ROWS && rows.first().isNumberRow()
+            var top = dimensions.topMargin
             val placed = rows.mapIndexed { index, row ->
-                val pitch = if (row.isNumberRow() && rows.size > MAIN_ROWS) {
-                    dimensions.numberRowPitch
-                } else {
-                    dimensions.rowPitch
+                val size = when {
+                    index == rows.lastIndex -> dimensions.bottomRow
+                    hasNumberRow -> if (index == 0) dimensions.numberRow else dimensions.row
+                    // The wide keys of a number pad need no more room between them than letters.
+                    columns <= MAX_PAD_COLUMNS ->
+                        dimensions.tallRow.copy(gap = minOf(dimensions.tallRow.gap, dimensions.row.gap))
+                    else -> dimensions.tallRow
                 }
-                val touchTop = if (index == 0) 0f else top + dimensions.verticalGap / 2f
-                val touchBottom = top + pitch +
-                    if (index == rows.lastIndex) dimensions.bottomMargin else dimensions.verticalGap / 2f
-                placeRow(row, columns, top, top + pitch, touchTop, touchBottom, dimensions).also { top += pitch }
+                val isLast = index == rows.lastIndex
+                val bounds = placeRow(
+                    row = row,
+                    columns = columns,
+                    top = top,
+                    bottom = top + size.pitch - size.gap,
+                    touchTop = if (index == 0) 0f else top,
+                    touchBottom = top + size.pitch + if (isLast) dimensions.bottomMargin else 0f,
+                    dimensions = dimensions
+                )
+                top += size.pitch
+                bounds
             }
             return KeyboardGeometry(dimensions.width, top + dimensions.bottomMargin, placed)
-        }
-
-        fun height(rows: List<List<KeyboardKeyDefinition>>, rowPitch: Float, numberRowPitch: Float): Float {
-            val hasNumberRow = rows.size > MAIN_ROWS && rows.first().isNumberRow()
-            return if (hasNumberRow) numberRowPitch + (rows.size - 1) * rowPitch else rows.size * rowPitch
         }
 
         private fun placeRow(
@@ -81,31 +123,58 @@ internal data class KeyboardGeometry(
             dimensions: KeyboardDimensions
         ): List<KeyBounds> {
             val units = keyUnits(row, columns)
-            val unit = dimensions.width / columns
-            var left = (columns - units.sum()) / 2f * unit
+            val spareUnits = (columns - units.sum()).coerceAtLeast(0f) / 2f
+            val cells = cellEdges(units, spareUnits, columns, dimensions)
+            val spare = (dimensions.width - 2 * dimensions.sideMargin) / columns * spareUnits
+            val halfGap = round(dimensions.horizontalGap / 2f)
             return row.mapIndexed { index, key ->
-                val right = left + units[index] * unit
-                val visual = Rect(
-                    left + dimensions.horizontalGap / 2f,
-                    top + dimensions.verticalGap / 2f,
-                    right - dimensions.horizontalGap / 2f,
-                    bottom - dimensions.verticalGap / 2f
+                val isFirst = index == 0
+                val isLast = index == row.lastIndex
+                // The outer cells of a short row reach to the side. Their keys are no wider for it.
+                val left = if (isFirst) round(cells[index] + spare) else cells[index]
+                val right = if (isLast) round(cells[index + 1] - spare) else cells[index + 1]
+                KeyBounds(
+                    key = key,
+                    visual = Rect(left + halfGap, round(top), right - halfGap, round(bottom)),
+                    touch = Rect(
+                        if (isFirst) 0f else cells[index],
+                        touchTop,
+                        if (isLast) dimensions.width else cells[index + 1],
+                        touchBottom
+                    )
                 )
-                val touch = Rect(
-                    if (index == 0) 0f else left,
-                    touchTop,
-                    if (index == row.lastIndex) dimensions.width else right,
-                    touchBottom
-                )
-                left = right
-                KeyBounds(key, visual, touch)
             }
+        }
+
+        /**
+         * The edges of the keys in whole pixels, since one between two pixels looks blurred. Each key
+         * gets its share of what the ones before it left over, as in a LinearLayout with weights.
+         */
+        private fun cellEdges(
+            units: List<Float>,
+            spareUnits: Float,
+            columns: Float,
+            dimensions: KeyboardDimensions
+        ): FloatArray {
+            val edges = FloatArray(units.size + 1)
+            edges[0] = round(dimensions.sideMargin)
+            var room = round(dimensions.width) - 2 * edges[0]
+            var unitsLeft = columns
+            units.forEachIndexed { index, own ->
+                val isLast = index == units.lastIndex
+                val share = own + (if (index == 0) spareUnits else 0f) + (if (isLast) spareUnits else 0f)
+                val width = if (isLast) room else floor(room * share / unitsLeft)
+                edges[index + 1] = edges[index] + width
+                room -= width
+                unitsLeft -= share
+            }
+            return edges
         }
     }
 }
 
 private const val TEXT_COLUMNS = 10f
-private const val MAX_PAD_COLUMNS = 5
+internal const val MAX_PAD_COLUMNS = 5
 private const val WIDE_KEY_UNITS = 1.5f
 
 /** Rows of a text layout without its optional number row. */

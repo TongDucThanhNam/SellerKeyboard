@@ -144,7 +144,7 @@ The replies panel opens with the list it showed last, and reads it again in the 
 
 ## Typing inside a panel
 
-The search fields and blanks of the panels are typed with the regular keys at their full size, with Telex. While one is being typed into, the 48 dp strip shows its text in place of the tools, with a button to go back and one to clear. Nothing of it reaches the app.
+The search fields and blanks of the panels are typed with the regular keys at their full size, with Telex. While one is being typed into, the strip shows its text in place of the tools, with a button to go back and one to clear. Nothing of it reaches the app.
 
 ## Calculator
 
@@ -177,16 +177,20 @@ changes clear stale previews, and no translation action invokes the target app's
 
 ## Stable surfaces
 
-The strip above the keys is always 48 dp tall. It shows one source at a time, and a button at its start opens the tools. They stay open until the next letter is typed; suggestions that arrive late do not close them. The key field switches among alphabet, symbols, numeric, phone, emoji, clipboard, and seller layouts within the configured IME height. Utility/one-handed affordances may narrow the field only while primary targets remain at least 48 dp where available. Compact exceptions require measured device evidence and product approval.
+The strip above the keys is always 44 dp tall, and every panel is as tall as the letters, so switching never moves the app behind. It shows one source at a time, and a button at its start opens the tools. They stay open until the next letter is typed; suggestions that arrive late do not close them. The key field switches among alphabet, symbols, numeric, phone, emoji, clipboard, and seller layouts within the configured IME height. Utility/one-handed affordances may narrow the field only while primary targets remain at least 48 dp where available. Compact exceptions require measured device evidence and product approval.
 
-Row heights include the gap below the keys, which also accepts touches:
+The sizes, gaps and key widths are those of Gboard, so that fingers used to it land right here as well. They were measured on screenshots of Gboard 17.7 (portrait with a number row) and 15.1 (the rest), and `KeyboardGeometryTest` holds the portrait keys to within 1 px. Row heights include the gap below the keys, which also accepts touches:
 
-| Preset | Portrait | Landscape | Number row |
-|---|---|---|---|
-| Low | 48 dp | 40 dp | 44 dp |
-| Normal | 54 dp | 44 dp | 48 dp |
-| High | 60 dp | 50 dp | 54 dp |
+| Preset | Letters | Number row | Letters without a number row | Bottom row | Landscape |
+|---|---|---|---|---|---|
+| Low | 41 dp | 39 dp | 53 dp | 46 dp | 39 dp |
+| Normal | 46 dp | 43 dp | 59 dp | 51 dp | 43 dp |
+| High | 53 dp | 49 dp | 68 dp | 59 dp | 50 dp |
 
-Landscape heights below 48 dp remain release-conditional until same-device accessibility acceptance. The bottom row holds symbols, emoji, comma, Space, period, and Enter. The keyboard adds the height of the navigation bar below its last row. Portrait honors the number-row preference; landscape removes the number row to protect editor visibility. Extract/fullscreen IME mode is always disabled so landscape remains an in-place editor experience.
+The symbol pages have four rows and are as tall as the letters. Normal letter rows are 2 dp below the 48 dp that Android recommends for touch targets: the product owner chose the size of Gboard on 1 January 2027, and High stays above 48 dp. Landscape heights below 48 dp remain release-conditional until same-device accessibility acceptance.
+
+Colors come from the wallpaper on Android 12 and later, and are fixed before that. Symbols on the letter keys are off until the user turns them on, as on Gboard. While they are off, holding a letter offers its accents only.
+
+The bottom row holds symbols, emoji, comma, Space, period, and Enter. The keyboard adds the height of the navigation bar below its last row. Portrait honors the number-row preference; landscape removes the number row to protect editor visibility. Extract/fullscreen IME mode is always disabled so landscape remains an in-place editor experience.
 
 Language switching supports both platform and in-keyboard paths: Android exposes Vietnamese (`vi-VN`) and English (`en-US`) keyboard subtypes, while long-press Space toggles VI/EN only when the active profile is bilingual. A profile fixed to Vietnamese or English suppresses the in-keyboard toggle.

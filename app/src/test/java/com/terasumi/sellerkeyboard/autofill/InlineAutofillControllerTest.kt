@@ -112,11 +112,11 @@ class InlineAutofillControllerTest {
         )
 
         assertEquals(224, portrait.minWidthPx)
-        assertEquals(96, portrait.minHeightPx)
+        assertEquals(88, portrait.minHeightPx)
         assertEquals(520, portrait.maxWidthPx)
-        assertEquals(96, portrait.maxHeightPx)
+        assertEquals(88, portrait.maxHeightPx)
         assertEquals(640, landscape.maxWidthPx)
-        assertEquals(96, landscape.maxHeightPx)
+        assertEquals(88, landscape.maxHeightPx)
         assertTrue(portrait.maxWidthPx >= portrait.minWidthPx)
         assertTrue(landscape.maxHeightPx >= landscape.minHeightPx)
     }

@@ -14,9 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.Backspace
+import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.EmojiEmotions
@@ -54,6 +54,7 @@ import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
@@ -64,6 +65,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -90,19 +92,6 @@ import com.terasumi.sellerkeyboard.settings.OneHandedSide
 import kotlin.math.roundToInt
 
 private const val ONE_HANDED_WIDTH = 0.78f
-
-/** Height of a row including the gap below it, which is also its touch height. */
-internal fun keyRowPitch(preset: KeyboardHeightPreset, isLandscape: Boolean): Dp = when (preset) {
-    KeyboardHeightPreset.COMPACT -> if (isLandscape) 40.dp else 48.dp
-    KeyboardHeightPreset.STANDARD -> if (isLandscape) 44.dp else 54.dp
-    KeyboardHeightPreset.TALL -> if (isLandscape) 50.dp else 60.dp
-}
-
-internal fun numberRowPitch(preset: KeyboardHeightPreset): Dp = when (preset) {
-    KeyboardHeightPreset.COMPACT -> 44.dp
-    KeyboardHeightPreset.STANDARD -> 48.dp
-    KeyboardHeightPreset.TALL -> 54.dp
-}
 
 /** Landscape has no room for a fifth row. */
 internal fun visibleRows(
@@ -155,10 +144,12 @@ internal data class KeyboardKeyStyle(
     val showBorders: Boolean = false,
     val showSymbolHints: Boolean = false,
     val heightPreset: KeyboardHeightPreset = KeyboardHeightPreset.STANDARD,
+    /** Whether the letters have a number row. The pages without one are then as tall. */
+    val hasNumberRow: Boolean = true,
     val oneHandedSide: OneHandedSide = OneHandedSide.OFF,
     /** Holding the emoji key opens the list of keyboards. */
     val offersKeyboardSwitch: Boolean = false,
-    /** Replaces the height that [heightPreset] gives. */
+    /** The same height for all rows, instead of what [heightPreset] gives. */
     val rowPitch: Dp? = null,
     /** Empty room below the last row in which a touch still counts for its keys. */
     val bottomMargin: Dp = 0.dp,
@@ -210,15 +201,18 @@ internal fun KeyboardKeys(
         val density = LocalDensity.current
         val surfaceWidth = maxWidth * (if (style.oneHandedSide == OneHandedSide.OFF) 1f else ONE_HANDED_WIDTH)
         val dimensions = remember(density, surfaceWidth, style) {
+            val sizes = KeySizes.of(style.heightPreset, style.isLandscape, style.hasNumberRow)
             with(density) {
-                KeyboardDimensions(
-                    width = surfaceWidth.toPx(),
-                    rowPitch = (style.rowPitch ?: keyRowPitch(style.heightPreset, style.isLandscape)).toPx(),
-                    numberRowPitch = numberRowPitch(style.heightPreset).toPx(),
-                    horizontalGap = 5.dp.toPx(),
-                    verticalGap = (if (style.isLandscape) 6.dp else 9.dp).toPx(),
-                    bottomMargin = style.bottomMargin.toPx()
-                )
+                style.rowPitch?.let {
+                    KeyboardDimensions.even(
+                        width = surfaceWidth.toPx(),
+                        rowPitch = it.toPx(),
+                        horizontalGap = sizes.horizontalGap.toPx(),
+                        verticalGap = sizes.row.gap.toPx(),
+                        sideMargin = sizes.sideMargin.toPx(),
+                        bottomMargin = style.bottomMargin.toPx()
+                    )
+                } ?: sizes.toPx(this, surfaceWidth.toPx(), style.bottomMargin)
             }
         }
         val currentRows by rememberUpdatedState(rows)
@@ -253,7 +247,7 @@ internal fun KeyboardKeys(
         ) {
             KeyLayer(geometry, { touchGeometryState.value }, hasNumberRow, isCapsLockOn, isUppercase, style, spaceBar, controller, input)
             // The keys of a number pad are wide enough to see around a finger.
-            TouchOverlay(controller, if (geometry.isPad) style.copy(showPopups = false) else style)
+            TouchOverlay(controller, geometry.isPad, if (geometry.isPad) style.copy(showPopups = false) else style)
             StickyAlternatives(controller)
         }
     }
@@ -434,12 +428,8 @@ private fun Key(
     val switchIcon = if (offersSwitch) rememberVectorPainter(Icons.Outlined.Language) else null
     val switchLabel = if (offersSwitch) stringResource(R.string.key_switch_keyboard) else null
     val text = if (icon != null || isShiftKey) "" else keyText(key, spaceBar)
-    val fontSize = keyFontSize(key, text, isPad, style.isLandscape)
-    val contentColor = when (key.role) {
-        KeyboardKeyRole.ENTER -> colors.onActionColor
-        KeyboardKeyRole.SPACE -> colors.hintColor
-        else -> colors.iconColor
-    }
+    val fontSize = keyFontSize(key, text, isPad, style)
+    val contentColor = keyContentColor(key, colors)
     val shiftOffDesc = if (isShiftKey) stringResource(R.string.key_shift_off) else ""
     val shiftOnDesc = if (isShiftKey) stringResource(R.string.key_shift_on) else ""
     val capsLockDesc = if (isShiftKey) stringResource(R.string.key_caps_lock) else ""
@@ -496,7 +486,10 @@ private fun Key(
                 val textStyle = TextStyle(
                     color = contentColor,
                     fontSize = fontSize,
-                    fontWeight = if (key.role == KeyboardKeyRole.CHARACTER) FontWeight.Normal else FontWeight.Medium
+                    fontWeight = when (key.role) {
+                        KeyboardKeyRole.CHARACTER, KeyboardKeyRole.SPACE -> FontWeight.Normal
+                        else -> FontWeight.Medium
+                    }
                 )
                 val labelConstraints = Constraints(maxWidth = face.width.roundToInt().coerceAtLeast(0))
                 val lowerLabel = if (isLetterKey && isUppercase != null) {
@@ -512,13 +505,13 @@ private fun Key(
                 val hintLabel = hint?.let {
                     textMeasurer.measure(it, TextStyle(color = colors.hintColor, fontSize = 10.sp))
                 }
-                val iconSize = (if (style.isLandscape) 20.dp else 23.dp).toPx()
+                val iconSize = keyIconSize(key, style.isLandscape).toPx()
+                val corner = keyCorner(key, face, isPad)
                 onDrawBehind {
-                    drawKeyFace(face, keyFaceColor(key, colors), style)
+                    drawKeyFace(face, keyFaceColor(key, colors), corner, style)
                     val label = if (upperLabel != null && isUppercase?.invoke() == true) upperLabel else lowerLabel
                     label?.let {
-                        val nudge = if (hintLabel != null) 1.5.dp.toPx() else 0f
-                        drawText(it, topLeft = Offset(face.center.x - it.size.width / 2f, face.center.y - it.size.height / 2f + nudge))
+                        drawText(it, topLeft = Offset(face.center.x - it.size.width / 2f, labelTop(it, face)))
                     }
                     hintLabel?.let {
                         drawText(it, topLeft = Offset(face.right - it.size.width - 4.dp.toPx(), face.top + 1.dp.toPx()))
@@ -548,40 +541,53 @@ private fun Key(
 
 /** Everything that follows a finger. State is read while drawing, so touches never recompose. */
 @Composable
-private fun TouchOverlay(controller: KeyTouchController, style: KeyboardKeyStyle) {
+private fun TouchOverlay(controller: KeyTouchController, isPad: Boolean, style: KeyboardKeyStyle) {
     val textMeasurer = rememberTextMeasurer(cacheSize = 64)
     Spacer(
         modifier = Modifier
-            .matchLayer()
+            .reachAbove(KEYBOARD_STRIP_HEIGHT)
+            .graphicsLayer()
             .drawBehind {
-                val touchedKeys = controller.touchedKeys
-                touchedKeys.forEach { touched ->
-                    drawRoundRect(
-                        color = style.colors.pressedOverlay,
-                        topLeft = touched.bounds.visual.topLeft,
-                        size = touched.bounds.visual.size,
-                        cornerRadius = keyCorner(style),
-                        alpha = touched.highlight
-                    )
+                translate(top = KEYBOARD_STRIP_HEIGHT.toPx()) {
+                    val touchedKeys = controller.touchedKeys
+                    touchedKeys.forEach { touched ->
+                        drawRoundRect(
+                            color = style.colors.pressedOverlay,
+                            topLeft = touched.bounds.visual.topLeft,
+                            size = touched.bounds.visual.size,
+                            cornerRadius = keyCorner(touched.bounds.key, touched.bounds.visual, isPad),
+                            alpha = touched.highlight
+                        )
+                    }
+                    if (style.showPopups) {
+                        touchedKeys.forEach { if (it.popup > 0f) drawPreview(it, textMeasurer, style) }
+                    }
+                    controller.panel?.let { drawPanel(it, textMeasurer, style) }
                 }
-                if (style.showPopups) {
-                    touchedKeys.forEach { if (it.popup > 0f) drawPreview(it, textMeasurer, style) }
-                }
-                controller.panel?.let { drawPanel(it, textMeasurer, style) }
             }
     )
 }
 
-private fun Modifier.matchLayer(): Modifier = fillMaxWidth().height(0.dp).graphicsLayer(clip = false)
+/**
+ * Makes a layer that also covers [headroom] above its parent, where the popups of the first rows
+ * go. Android leaves out text that lies outside the layer it is drawn in.
+ */
+private fun Modifier.reachAbove(headroom: Dp): Modifier = layout { measurable, constraints ->
+    val above = headroom.roundToPx()
+    val placeable = measurable.measure(
+        Constraints.fixed(constraints.maxWidth, constraints.maxHeight + above)
+    )
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, -above) }
+}
 
 private fun DrawScope.drawPreview(touched: TouchedKey, textMeasurer: TextMeasurer, style: KeyboardKeyStyle) {
     val key = touched.bounds.visual
     val alpha = touched.popup
-    val width = maxOf(key.width * 1.3f, 46.dp.toPx())
-    val height = (if (style.isLandscape) 46.dp else 54.dp).toPx()
+    val width = (if (style.isLandscape) 46.dp else 56.dp).toPx()
+    val height = width
     val left = (key.center.x - width / 2f).coerceIn(2.dp.toPx(), maxOf(2.dp.toPx(), size.width - width - 2.dp.toPx()))
     val top = (key.top - height - 4.dp.toPx()).coerceAtLeast(2.dp.toPx() - KEYBOARD_STRIP_HEIGHT.toPx())
-    drawPopup(Rect(left, top, left + width, top + height), style, alpha)
+    drawPopup(Rect(left, top, left + width, top + height), style, alpha, CornerRadius(width / 2f))
     val label = textMeasurer.measure(
         touched.bounds.key.label,
         TextStyle(color = style.colors.iconColor, fontSize = 30.sp)
@@ -627,8 +633,12 @@ private fun DrawScope.drawPanel(panel: AlternativesPanel, textMeasurer: TextMeas
     }
 }
 
-private fun DrawScope.drawPopup(bounds: Rect, style: KeyboardKeyStyle, alpha: Float = 1f) {
-    val corner = CornerRadius(12.dp.toPx())
+private fun DrawScope.drawPopup(
+    bounds: Rect,
+    style: KeyboardKeyStyle,
+    alpha: Float = 1f,
+    corner: CornerRadius = CornerRadius(12.dp.toPx())
+) {
     drawRoundRect(
         color = style.colors.keyShadow,
         topLeft = bounds.topLeft.plus(Offset(0f, 2.dp.toPx())),
@@ -674,9 +684,10 @@ private fun StickyAlternatives(controller: KeyTouchController) {
     }
 }
 
-private fun DrawScope.drawKeyFace(face: Rect, color: Color, style: KeyboardKeyStyle) {
-    val corner = keyCorner(style)
-    drawRoundRect(style.colors.keyShadow, face.topLeft.plus(Offset(0f, 1.dp.toPx())), face.size, corner)
+private fun DrawScope.drawKeyFace(face: Rect, color: Color, corner: CornerRadius, style: KeyboardKeyStyle) {
+    if (style.colors.keyEdge != Color.Transparent) {
+        drawRoundRect(style.colors.keyEdge, face.topLeft.plus(Offset(0f, 1.dp.toPx())), face.size, corner)
+    }
     drawRoundRect(color, face.topLeft, face.size, corner)
     if (style.showBorders) {
         drawRoundRect(
@@ -695,15 +706,62 @@ private fun DrawScope.drawIcon(icon: Painter, center: Offset, iconSize: Float, c
     }
 }
 
-private fun Density.keyCorner(style: KeyboardKeyStyle) =
-    CornerRadius((if (style.isLandscape) 6.dp else 8.dp).toPx())
+/** The keys at both ends of the bottom row are round, all others nearly square. */
+private fun Density.keyCorner(key: KeyboardKeyDefinition, face: Rect, isPad: Boolean): CornerRadius =
+    if (key.isRound && !isPad) CornerRadius(face.height / 2f) else CornerRadius(6.dp.toPx())
 
-private fun keyFaceColor(key: KeyboardKeyDefinition, colors: KeyboardColors): Color = when (key.role) {
-    KeyboardKeyRole.CHARACTER, KeyboardKeyRole.SPACE ->
-        if (key.isMuted) colors.keyAltBackground else colors.spaceBarBackground
-    KeyboardKeyRole.ENTER -> colors.keyActionBackground
+private val KeyboardKeyDefinition.isRound: Boolean
+    get() = isEditorAction || role == KeyboardKeyRole.LAYOUT_SWITCH && label in ROUND_SWITCHES
+
+/** Enter of the letters, as opposed to the main button of a panel. */
+private val KeyboardKeyDefinition.isEditorAction: Boolean
+    get() = role == KeyboardKeyRole.ENTER && label == "enter"
+
+/** The other switches are where Shift is on the letters, and look like it. */
+private val ROUND_SWITCHES = setOf("?123", "?ABC", "numbers")
+
+private fun isLetterFace(key: KeyboardKeyDefinition): Boolean = when (key.role) {
+    KeyboardKeyRole.CHARACTER, KeyboardKeyRole.SPACE, KeyboardKeyRole.EMOJI -> !key.isMuted
+    else -> false
+}
+
+private fun keyFaceColor(key: KeyboardKeyDefinition, colors: KeyboardColors): Color = when {
+    isLetterFace(key) -> colors.spaceBarBackground
+    key.role == KeyboardKeyRole.ENTER && !key.isEditorAction -> colors.keyActionBackground
     else -> colors.keyAltBackground
 }
+
+private fun keyContentColor(key: KeyboardKeyDefinition, colors: KeyboardColors): Color = when {
+    isLetterFace(key) -> colors.iconColor
+    key.role == KeyboardKeyRole.ENTER && !key.isEditorAction -> colors.onActionColor
+    else -> colors.onAltColor
+}
+
+private fun keyIconSize(key: KeyboardKeyDefinition, isLandscape: Boolean): Dp {
+    val size = when (key.role) {
+        KeyboardKeyRole.DELETE -> 26.dp
+        KeyboardKeyRole.ENTER -> if (key.contentDescription in LINE_BREAKS) 29.dp else 24.dp
+        KeyboardKeyRole.EMOJI -> 24.5.dp
+        else -> 23.dp
+    }
+    return if (isLandscape) size * 0.87f else size
+}
+
+private val LINE_BREAKS = setOf("Enter", "Return")
+
+/**
+ * Where a label starts so that its small letters are centered on the key, or its capitals and digits
+ * where it has any. Centering the whole line makes small letters look too low.
+ */
+private fun DrawScope.labelTop(label: TextLayoutResult, face: Rect): Float {
+    val text = label.layoutInput.text
+    val letterHeight = if (text.length == 1 && text[0].isLowerCase()) X_HEIGHT else CAP_HEIGHT
+    return face.center.y + label.layoutInput.style.fontSize.toPx() * letterHeight / 2f - label.firstBaseline
+}
+
+/** Of Roboto, as parts of the font size. */
+private const val X_HEIGHT = 0.528f
+private const val CAP_HEIGHT = 0.711f
 
 @Composable
 private fun keyIcon(key: KeyboardKeyDefinition): ImageVector? = when (key.role) {
@@ -713,7 +771,7 @@ private fun keyIcon(key: KeyboardKeyDefinition): ImageVector? = when (key.role) 
     KeyboardKeyRole.DELETE -> Icons.AutoMirrored.Outlined.Backspace
     KeyboardKeyRole.EMOJI -> Icons.Outlined.EmojiEmotions
     KeyboardKeyRole.ENTER -> when (key.contentDescription) {
-        "Enter", "Return" -> Icons.AutoMirrored.Filled.KeyboardReturn
+        in LINE_BREAKS -> Icons.AutoMirrored.Rounded.KeyboardReturn
         "Send" -> Icons.AutoMirrored.Filled.Send
         "Search" -> Icons.Default.Search
         "Go", "Next" -> Icons.AutoMirrored.Filled.ArrowForward
@@ -774,19 +832,20 @@ private fun keyFontSize(
     key: KeyboardKeyDefinition,
     text: String,
     isPad: Boolean,
-    isLandscape: Boolean
+    style: KeyboardKeyStyle
 ): TextUnit = when (key.role) {
     KeyboardKeyRole.CHARACTER -> when {
         isPad && text.length > 3 -> 15.sp
-        isPad -> if (isLandscape) 21.sp else 24.sp
-        isLandscape -> 19.sp
-        else -> 22.sp
+        isPad -> if (style.isLandscape) 21.sp else 24.sp
+        key.isMuted -> 20.sp
+        // Without a number row the letters have taller keys.
+        !style.hasNumberRow && !style.isLandscape && text.all(Char::isLetter) -> 26.sp
+        else -> 23.sp
     }
     KeyboardKeyRole.SPACE -> 13.sp
     else -> when {
         isPad -> 16.sp
         text.length > 5 -> 12.sp
-        isLandscape -> 14.sp
         else -> 15.sp
     }
 }

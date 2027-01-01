@@ -22,7 +22,7 @@ data class ContextStripAvailability(
 )
 
 object ContextStripArbitrator {
-    const val STABLE_HEIGHT_DP = 48
+    const val STABLE_HEIGHT_DP = 44
 
     fun select(
         privacy: EditorPrivacyPolicy,

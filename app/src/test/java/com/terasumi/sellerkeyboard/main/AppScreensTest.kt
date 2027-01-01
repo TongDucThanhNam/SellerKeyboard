@@ -179,7 +179,7 @@ class AppScreensTest {
         assertTrue(settings.modernTonePlacement)
         assertEquals(KeyboardLanguageMode.VIETNAMESE, settings.languageMode)
         assertFalse(settings.doubleSpacePeriod)
-        assertFalse(settings.symbolHints)
+        assertTrue(settings.symbolHints)
         assertFalse(settings.clipboardHistoryEnabled)
 
         tap(R.string.settings_reset)

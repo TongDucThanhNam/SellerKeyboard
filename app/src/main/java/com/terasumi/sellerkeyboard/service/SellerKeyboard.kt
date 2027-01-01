@@ -19,6 +19,9 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -302,6 +305,14 @@ class SellerKeyboard : LifecycleInputMethodService(), ViewModelStoreOwner, Saved
             inputController.finishComposing()
             settingsRepository.vietnameseInputEnabled = !isVietnameseOn
             refreshSettings()
+        }
+
+        @Suppress("DEPRECATION") // Needed below Android 15, and ignored from there on.
+        override fun paintNavigationBar(color: Color, isDark: Boolean) {
+            val window = window?.window ?: return
+            window.navigationBarColor = color.toArgb()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
+            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = !isDark
         }
 
         override fun playKeyFeedback(kind: FeedbackKind) = keyFeedback.play(kind, preferences)
